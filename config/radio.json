@@ -3,24 +3,28 @@
     "name": "KNX",
     "label": "KNX News 1070",
     "url": "https://www.audacy.com/stations/knxnews",
-    "stream": "https://playerservices.streamtheworld.com/api/livestream-redirect/KNXAM.mp3"
+    "stream": "https://playerservices.streamtheworld.com/api/livestream-redirect/KNXAM.mp3",
+    "short": "KNX 1070"
   },
   {
     "name": "KROQ",
     "label": "KROQ 106.7",
     "url": "https://www.audacy.com/kroq",
-    "stream": "https://playerservices.streamtheworld.com/api/livestream-redirect/KROQFM.mp3"
+    "stream": "https://playerservices.streamtheworld.com/api/livestream-redirect/KROQFM.mp3",
+    "short": "KROQ 106.7"
   },
   {
     "name": "Jack",
     "label": "93.1 Jack FM",
     "url": "https://www.audacy.com/931jackfm",
-    "stream": "https://playerservices.streamtheworld.com/api/livestream-redirect/KCBSFM.mp3"
+    "stream": "https://playerservices.streamtheworld.com/api/livestream-redirect/KCBSFM.mp3",
+    "short": "Jack 93.1"
   },
   {
     "name": "KUSC",
     "label": "91.5 KUSC",
     "url": "https://www.kusc.org/listen/",
-    "stream": "https://playerservices.streamtheworld.com/api/livestream-redirect/KUSCAAC.aac"
+    "stream": "https://playerservices.streamtheworld.com/api/livestream-redirect/KUSCAAC.aac",
+    "short": "KUSC 91.5"
   }
 ]

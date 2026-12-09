@@ -33,16 +33,33 @@ body { overflow: hidden; }
 #app { height: var(--vh); display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; padding: 8px 10px 8px; padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
 header { -webkit-flex: 0 0 auto; flex: 0 0 auto; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-flex-wrap: wrap; flex-wrap: wrap; min-height: 48px; }
 header > * { margin-right: 14px; }
-h1 { font-family: var(--display); font-weight: 400; font-size: 28px; margin: 0 14px 0 0; letter-spacing: 0.5px; }
+h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 14px 0 0; letter-spacing: 0.5px; }
 #homeclock { font-family: var(--mono); font-size: 22px; color: var(--gold); }
 #unit { font-family: var(--body); font-size: 15px; color: var(--ink); background: var(--panel); border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; min-height: 44px; padding: 0 14px; }
-#ageNote { font-size: 12px; white-space: nowrap; overflow: hidden; color: var(--muted); -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; }
-#radio { display: -webkit-flex; display: flex; margin-right: 0; }
-#radio a { display: block; min-height: 44px; line-height: 44px; padding: 0 10px; margin-left: 5px; border-radius: 8px; background: var(--panel); border: 1px solid rgba(255,255,255,0.2); color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 500; white-space: nowrap; }
-#radio a.on { background: var(--gold); color: #1a1200; border-color: var(--gold); }
-#radio a:active { background: rgba(255,255,255,0.22); }
-#main { -webkit-flex: 6 1 0; flex: 6 1 0; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-gap: 8px; margin-top: 6px; position: relative; }
-#lower { -webkit-flex: 4 1 0; flex: 4 1 0; min-height: 0; display: grid; grid-template-columns: 1fr 1.25fr 1fr; grid-gap: 8px; margin-top: 8px; }
+#ageNote { display: none; font-size: 12px; white-space: nowrap; overflow: hidden; color: var(--muted); -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; }
+#radio { display: -webkit-flex; display: flex; margin-right: 0; margin-left: auto; }
+#radio .pl, #radio a { display: block; min-height: 44px; line-height: 44px; padding: 0 10px; margin-left: 5px; border-radius: 8px; background: var(--panel); border: 1px solid rgba(255,255,255,0.2); color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 500; white-space: nowrap; }
+#radio .st { display: -webkit-flex; display: flex; margin-left: 6px; }
+#radio .pl { font-family: var(--body); cursor: pointer; }
+#radio .pl.on { background: var(--gold); color: #1a1200; border-color: var(--gold); }
+#radio a.go { margin-left: 2px; padding: 0 11px; }
+#radio .pl:active, #radio a:active { background: rgba(255,255,255,0.22); }
+#main { -webkit-flex: 0 0 auto; flex: 0 0 auto; height: 21%; min-height: 112px; display: grid; grid-template-columns: 1fr 1fr; grid-gap: 8px; margin-top: 6px; position: relative; }
+#water { -webkit-flex: 1 1 0; flex: 1 1 0; min-height: 0; margin-top: 8px; position: relative; background: #fff; border-radius: 12px; padding: 0; }
+#wimg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
+#wage { position: absolute; left: 8px; bottom: 4px; font-size: 11px; color: #456; }
+#wcap { position: absolute; right: 8px; bottom: 4px; font-size: 11px; color: #456; background: rgba(255,255,255,0.85); padding: 1px 6px; border-radius: 6px; }
+#wcap a { color: #246; }
+#water.dim { opacity: 0.5; }
+#lower { -webkit-flex: 0 0 auto; flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; grid-gap: 8px; margin-top: 8px; }
+#lower .panel { padding: 6px 12px; min-height: 52px; max-height: 64px; }
+#lower h2 { display: inline; font-size: 18px; margin: 0 8px 0 0; }
+#lower p { display: inline; font-size: 15px; margin: 0 10px 0 0; }
+#lower .row { display: inline-block; font-size: 15px; margin: 0 14px 0 0; }
+#lower .row b { margin-left: 6px; }
+#lower .small { display: inline; font-size: 12px; margin-right: 8px; }
+#slot { white-space: nowrap; text-overflow: ellipsis; }
+#slot .small:not(.warn) { display: none; }
 .card { position: relative; overflow: hidden; border-radius: 14px; min-height: 0; min-width: 0; }
 .sky { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
 .stars { position: absolute; top: 0; right: 0; bottom: 0; left: 0; opacity: 0; }
@@ -55,21 +72,29 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 28px; margin: 0 1
 .paused .fx i { -webkit-animation-play-state: paused; animation-play-state: paused; }
 @-webkit-keyframes fall { from { -webkit-transform: translateY(0); } to { -webkit-transform: translateY(400px); } }
 @keyframes fall { from { transform: translateY(0); } to { transform: translateY(400px); } }
-.cardbody { position: relative; z-index: 2; height: 100%; padding: 12px 14px; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; text-shadow: 0 1px 4px rgba(0,0,0,0.45); }
+#water.panel { padding: 0; }
+.cardbody { position: relative; z-index: 2; height: 100%; padding: 8px 14px; display: grid; grid-template-columns: 1fr 1fr; grid-column-gap: 14px; grid-template-rows: auto auto auto 1fr; text-shadow: 0 1px 4px rgba(0,0,0,0.45); }
 .cardtop { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; -webkit-align-items: baseline; align-items: baseline; }
-.city { font-family: var(--display); font-size: 30px; line-height: 1.05; }
+.cardtop { grid-column: 1; grid-row: 1; display: block; }
+.temp { grid-column: 1; grid-row: 2; }
+.cond { grid-column: 1; grid-row: 3; }
+.cardmid { display: none; }
+.arc { grid-column: 2; grid-row: 1 / span 2; -webkit-align-self: end; align-self: end; }
+.horizon { grid-column: 2; grid-row: 3; }
+.horizon2 { grid-column: 2; grid-row: 4; }
+.city { font-family: var(--display); font-size: 26px; line-height: 1.05; }
 .city.pick { cursor: pointer; border-bottom: 1px dashed rgba(255,255,255,0.5); }
 #picker { display: none; position: absolute; z-index: 30; top: 52px; right: 10px; width: 340px; background: #141b2e; border: 1px solid rgba(255,255,255,0.25); border-radius: 12px; padding: 10px; box-shadow: 0 6px 30px rgba(0,0,0,0.6); }
 #picker input { width: 100%; font-size: 18px; min-height: 44px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.3); background: #0b1020; color: var(--ink); }
 #picker a { display: block; min-height: 44px; line-height: 44px; padding: 0 8px; font-size: 16px; color: var(--ink); border-top: 1px solid rgba(255,255,255,0.1); }
 #picker .small { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
-.ctime { font-family: var(--mono); font-size: 18px; }
-.temp { font-family: var(--mono); font-size: 52px; line-height: 1; margin-top: 4px; }
+.ctime { font-family: var(--mono); font-size: 16px; margin-left: 10px; }
+.temp { font-family: var(--mono); font-size: 40px; line-height: 1; margin-top: 2px; }
 .cond { font-size: 16px; opacity: 0.92; margin-top: 2px; }
 .cardmid { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; }
-.horizon { font-family: var(--mono); font-size: 22px; font-weight: 500; }
-.horizon2 { font-family: var(--mono); font-size: 16px; opacity: 0.85; }
-.arc { display: block; width: 100%; height: 56px; margin-top: 6px; }
+.horizon { font-family: var(--mono); font-size: 18px; font-weight: 500; }
+.horizon2 { font-family: var(--mono); font-size: 14px; opacity: 0.85; }
+.arc { display: block; width: 100%; height: 44px; margin-top: 2px; }
 .panel { background: var(--panel); border-radius: 14px; padding: 12px 16px; overflow: hidden; min-height: 0; min-width: 0; position: relative; }
 .panel h2 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 0 6px; color: var(--gold); }
 .panel p { margin: 4px 0; font-size: 17px; line-height: 1.3; }
@@ -94,8 +119,10 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 28px; margin: 0 1
   body { overflow: auto; }
   #app { height: auto; min-height: var(--vh); }
   #main, #lower { display: block; -webkit-flex: none; flex: none; }
-  .card { height: 300px; margin-bottom: 8px; }
-  .panel { margin-bottom: 8px; min-height: 180px; }
+  #main { height: auto; }
+  .card { height: 140px; margin-bottom: 8px; }
+  #water { height: 420px; -webkit-flex: none; flex: none; }
+  #lower .panel { max-height: none; margin-bottom: 8px; }
   #radio { margin-top: 6px; }
 }
 </style>
@@ -112,9 +139,9 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 28px; margin: 0 1
   <div id="picker"><input id="q" type="search" placeholder="Search for a city" autocomplete="off" autocorrect="off" autocapitalize="words"><div id="results"></div></div>
   <div id="fire" role="alert"></div>
   <section id="main"></section>
+  <div id="water"></div>
   <section id="lower">
     <div class="panel" id="garden"></div>
-    <div class="panel" id="water"></div>
     <div class="panel" id="slot"></div>
   </section>
 </div>
@@ -139,10 +166,10 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 28px; margin: 0 1
   var DEFAULT_PLACES = [HOME, PARK_CITY];
   var NPLACES = 2;
   var DEFAULT_RADIO = [
-    { name: "KNX", label: "KNX News 1070", url: "https://www.audacy.com/stations/knxnews", stream: "https://playerservices.streamtheworld.com/api/livestream-redirect/KNXAM.mp3" },
-    { name: "KROQ", label: "KROQ 106.7", url: "https://www.audacy.com/kroq", stream: "https://playerservices.streamtheworld.com/api/livestream-redirect/KROQFM.mp3" },
-    { name: "Jack", label: "93.1 Jack FM", url: "https://www.audacy.com/931jackfm", stream: "https://playerservices.streamtheworld.com/api/livestream-redirect/KCBSFM.mp3" },
-    { name: "KUSC", label: "91.5 KUSC", url: "https://www.kusc.org/listen/", stream: "https://playerservices.streamtheworld.com/api/livestream-redirect/KUSCAAC.aac" }
+    { name: "KNX", label: "KNX News 1070", short: "KNX 1070", url: "https://www.audacy.com/stations/knxnews", stream: "https://playerservices.streamtheworld.com/api/livestream-redirect/KNXAM.mp3" },
+    { name: "KROQ", label: "KROQ 106.7", short: "KROQ 106.7", url: "https://www.audacy.com/kroq", stream: "https://playerservices.streamtheworld.com/api/livestream-redirect/KROQFM.mp3" },
+    { name: "Jack", label: "93.1 Jack FM", short: "Jack 93.1", url: "https://www.audacy.com/931jackfm", stream: "https://playerservices.streamtheworld.com/api/livestream-redirect/KCBSFM.mp3" },
+    { name: "KUSC", label: "91.5 KUSC", short: "KUSC 91.5", url: "https://www.kusc.org/listen/", stream: "https://playerservices.streamtheworld.com/api/livestream-redirect/KUSCAAC.aac" }
   ];
 
   var params = {};
@@ -511,17 +538,19 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 28px; margin: 0 1
       playing = i; audio.src = st.stream;
       var pr = audio.play();
       if (pr && pr.catch) { pr.catch(function () { if (playing === i) { failed[st.label] = true; stopAudio(); renderRadio(); } }); }
-      // a stream that has not started within 12 seconds counts as failed
       playTimer = setTimeout(function () { if (playing === i && audio.paused) { failed[st.label] = true; stopAudio(); renderRadio(); } }, 12000);
     } catch (e) { failed[st.label] = true; stopAudio(); }
     renderRadio();
   }
+  // Each station has a play/pause button and a separate link button that always opens the station's own site.
   function renderRadio() {
     var nav = document.getElementById("radio"), html = "";
     for (var i = 0; i < radio.length; i++) {
       var r = radio[i], can = r.stream && !failed[r.label], on = i === playing;
-      html += '<a href="' + String(r.url).replace(/"/g, "") + '" target="_blank" rel="noopener" data-i="' + i + '"' + (on ? ' class="on"' : "") + ">" +
-        (can ? (on ? "\u275A\u275A " : "\u25B6 ") : "") + String(r.label).replace(/</g, "&lt;") + (r.stream && failed[r.label] ? " \u2197" : "") + "</a>";
+      html += '<span class="st">';
+      if (can) { html += '<button type="button" class="pl' + (on ? " on" : "") + '" data-i="' + i + '">' + (on ? "\u275A\u275A " : "\u25B6 ") + String(r.short || r.label).replace(/</g, "&lt;") + "</button>"; }
+      else { html += '<a class="pl" href="' + String(r.url).replace(/"/g, "") + '" target="_blank" rel="noopener">' + String(r.short || r.label).replace(/</g, "&lt;") + "</a>"; }
+      html += '<a class="go" href="' + String(r.url).replace(/"/g, "") + '" target="_blank" rel="noopener" aria-label="Open ' + String(r.label).replace(/"/g, "") + ' website">\u2197</a></span>';
     }
     nav.innerHTML = html;
   }
@@ -592,33 +621,25 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 28px; margin: 0 1
     if (!l || !l.length) { return null; }
     var dim = stale(src.launch.t || (src.launch.data && src.launch.data.t), C.launchStale);
     var html = "<h2>SpaceX launches</h2>";
-    for (var i = 0; i < l.length && i < 3; i++) {
+    for (var i = 0; i < l.length && i < 1; i++) {
       var t = Date.parse(l[i].net), when = isNaN(t) ? "TBD" : clock(t, HOME.tz) + " " + zoneParts(t, HOME.tz).mo + "/" + zoneParts(t, HOME.tz).d;
-      html += '<div class="row"><span>' + esc(l[i].name) + '</span><b>' + when + "</b></div>";
+      html += '<div class="row"><span>' + esc(String(l[i].name).split("|").pop().replace(/^\s+|\s+$/g, "")) + '</span><b>' + when + "</b></div>";
       html += '<div class="small">' + esc(l[i].pad + (l[i].loc ? ", " + l[i].loc : "")) + (l[i].status ? " · " + esc(l[i].status) : "") + "</div>";
     }
     if (dim) { html += '<p class="small warn">launch data is old</p>'; }
     return { html: html, dim: dim };
   }
-  var CAP = { oroville: 3.42, powell: 24.3, mead: 26.2, swp: 1.06, sanluis: 2.03 };
-  function bar(label, pct, detail) {
-    var p = Math.max(0, Math.min(100, Math.round(pct)));
-    return '<div class="wrow"><span class="wl">' + label + '</span><span class="wbar"><i style="width:' + p + '%"></i></span><b>' + p + '%</b><span class="wd">' + detail + "</span></div>";
-  }
+  var waterImgKey = "";
   function renderWater() {
-    var el = document.getElementById("water"), s = src.status.data, w = s && s.wscr;
-    var html = "<h2>Water supply</h2>";
-    if (!w) { el.innerHTML = html + '<p class="small">Met water supply report not loaded yet. <a href="https://www.bewaterwise.com/water_supply_conditions/water_supply_conditions.pdf" target="_blank" rel="noopener" style="color:inherit">Open the PDF</a></p>'; return; }
-    var dim = stale(src.status.t, C.statusStale);
-    if (w.oroville_maf != null) { html += bar("Oroville", w.oroville_maf / CAP.oroville * 100, w.oroville_maf + " MAF"); }
-    if (w.swp_san_luis_taf != null) { html += bar("SWP San Luis", w.swp_san_luis_taf / 1000 / CAP.swp * 100, Math.round(w.swp_san_luis_taf) + " TAF"); }
-    if (w.powell_maf != null) { html += bar("Powell", w.powell_maf / CAP.powell * 100, w.powell_ft ? Math.round(w.powell_ft).toLocaleString("en-US") + " ft" : w.powell_maf + " MAF"); }
-    if (w.mead_maf != null) { html += bar("Mead", w.mead_maf / CAP.mead * 100, w.mead_ft ? Math.round(w.mead_ft).toLocaleString("en-US") + " ft" : w.mead_maf + " MAF"); }
-    function cell(l, v, u) { return v == null ? "" : '<div><span>' + l + "</span><b>" + v + u + "</b></div>"; }
-    html += '<div class="wgrid">' + cell("N. Sierra rain", w.sierra_rain_in, " in") + cell("N. Sierra snow", w.sierra_swe_in, " in") +
-      cell("Upper CO rain", w.uc_rain_in, " in") + cell("Upper CO snow", w.uc_swe_in, " in") + "</div>";
-    html += '<div class="small">' + (w.powell_inflow_pct != null ? "Powell inflow forecast " + w.powell_inflow_pct + "% \u00B7 " : "") + '<a href="https://www.bewaterwise.com/water_supply_conditions/water_supply_conditions.pdf" target="_blank" rel="noopener" style="color:inherit">Met report</a> as of ' + esc(w.as_of || "?") + (dim ? " \u00B7 old" : "") + "</div>";
-    el.innerHTML = html; el.className = "panel" + (dim ? " dim" : "");
+    var el = document.getElementById("water"), s = src.status.data, w = s && s.wscr, asOf = (w && w.as_of) || "";
+    var gen = (s && s.generated) || "seed";
+    if (waterImgKey !== gen || !document.getElementById("wimg")) {
+      waterImgKey = gen;
+      el.innerHTML = '<img id="wimg" alt="Metropolitan Water District Water Supply Conditions Report" src="water_supply.png?v=' + encodeURIComponent(gen) + '" onerror="if(!this.getAttribute(\'data-fb\')){this.setAttribute(\'data-fb\',1);this.src=\'config/water_supply_seed.png\';}"><div id="wage"></div><div id="wcap"></div>';
+    }
+    var dim = !!asOf && (now() - Date.parse(asOf)) > 14 * 86400000;
+    el.className = dim ? "dim" : "";
+    document.getElementById("wcap").innerHTML = 'Met report' + (asOf ? " as of " + esc(asOf) : "") + ' \u00B7 <a href="https://www.bewaterwise.com/water_supply_conditions/water_supply_conditions.pdf" target="_blank" rel="noopener">open PDF</a>';
   }
   function skyPanel() {
     var ms = now(), so = solsticeInfo(ms), f = moonPhase(ms);
@@ -702,7 +723,7 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 28px; margin: 0 1
   }
 
   /* ---------- rendering, timers, lifecycle ---------- */
-  function renderAll() { try { renderCards(); renderAge(); renderGarden(); renderWater(); renderFire(); renderSlot(false); } catch (e) { if (window.console) { console.warn("render", e); } } }
+  function renderAll() { try { renderCards(); renderAge(); renderGarden(); renderWater(); renderFire(); renderSlot(false); var wg = document.getElementById("wage"); if (wg) { wg.textContent = document.getElementById("ageNote").textContent; } } catch (e) { if (window.console) { console.warn("render", e); } } }
 
   function setHeight() { document.documentElement.style.setProperty("--vh", window.innerHeight + "px"); }
 
@@ -728,11 +749,9 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 28px; margin: 0 1
     for (var i = 0; i < NPLACES; i++) { cards.push(buildCard(i)); }
     renderRadio();
     document.getElementById("radio").addEventListener("click", function (e) {
-      var a = e.target; while (a && a.tagName !== "A") { a = a.parentNode; }
+      var a = e.target; while (a && a.tagName !== "BUTTON") { a = a.parentNode; }
       if (!a || !a.getAttribute("data-i")) { return; }
-      var i = +a.getAttribute("data-i"), r = radio[i];
-      if (!r.stream || failed[r.label]) { return; } // no in-page stream: let the link open normally
-      e.preventDefault();
+      var i = +a.getAttribute("data-i");
       if (playing === i) { stopAudio(); renderRadio(); } else { playStation(i); }
     });
     var u = document.getElementById("unit");
