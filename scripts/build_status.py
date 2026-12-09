@@ -5,6 +5,8 @@ of the last deployed status.json. Reservoir, snowpack and ISS sources are not ye
 import argparse, json, datetime, os, re, subprocess, urllib.request
 
 CAISO = "https://www.caiso.com/outlook/current/"
+EIA_GAS = "https://ir.eia.gov/ngs/wngsr.json"
+EIA_CA_FUEL = "https://www.eia.gov/dnav/pet/pet_pri_gnd_dcus_sca_w.htm"
 REPORT_URL = "https://www.bewaterwise.com/water_supply_conditions/water_supply_conditions.pdf"
 
 def load_previous(site_url):
@@ -136,6 +138,34 @@ def fetch_grid():
         raise ValueError("grid parse incomplete")
     return out
 
+def fetch_gas():
+    """EIA Weekly Natural Gas Storage Report (released Thursdays). Pacific region = CA, OR, WA."""
+    d = json.loads(_get(EIA_GAS).lstrip("\ufeff"))
+    def region(name):
+        for s in d["series"]:
+            if s["name"].startswith(name):
+                data = s["data"]; c = s["calculated"]
+                return {"bcf": data[0][1], "week_ago": data[1][1], "year_ago": data[2][1], "avg5": c.get("5yr-avg"),
+                        "net": c.get("net_change"), "pct_yoy": c.get("pct-change_yrago"), "pct_avg5": c.get("pct-chg_5yr-avg")}
+        raise ValueError("region missing: " + name)
+    rel = datetime.datetime.strptime(d["release_date"][:11], "%Y-%b-%d").strftime("%Y-%m-%d")
+    return {"release": rel, "week": d["current_week"], "pacific": region("pacific"), "lower48": region("total lower 48")}
+
+def fetch_fuel():
+    """EIA weekly California retail gasoline and diesel prices (dollars per gallon)."""
+    h = _get(EIA_CA_FUEL)
+    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", h)).replace("&nbsp;", " ")
+    weeks = re.findall(r"(\d\d/\d\d/\d\d)", text.split("View History")[0])[-6:]
+    def row(label):
+        m = re.search(re.escape(label) + r" ((?:\d+\.\d+ ){6})", text)
+        if not m:
+            raise ValueError("fuel row missing: " + label)
+        return [float(x) for x in m.group(1).split()]
+    out = {"weeks": weeks, "gasoline_all": row("Gasoline - All Grades"), "regular": row("Regular"), "diesel": row("Diesel (On-Highway) - All Types")}
+    if len(weeks) != 6:
+        raise ValueError("fuel weeks missing")
+    return out
+
 def copy_image(cache, out):
     src = os.path.join(cache, "water_supply.png")
     if os.path.exists(src):
@@ -181,6 +211,20 @@ def main():
         print("grid failed, carrying forward:", e)
         if prev.get("grid"):
             out["grid"] = prev["grid"]
+    for key, fn, src in (("gas", fetch_gas, EIA_GAS), ("fuel", fetch_fuel, EIA_CA_FUEL)):
+        try:
+            out[key] = {"fetched": now, "source": src, **fn()}
+        except Exception as e:
+            print(key, "failed, carrying forward:", e)
+            if prev.get(key):
+                out[key] = prev[key]
+    try:
+        with open("config/ships.json") as f:
+            sh = json.load(f)
+        if sh.get("as_of"):
+            out["ships"] = sh
+    except Exception as e:
+        print("ships.json skipped:", e)
     for key in ("agendas", "iss"):
         if key in prev:
             out[key] = prev[key]

@@ -62,6 +62,25 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
 .gleg { font-size: 12px; color: var(--muted); margin-top: 4px; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
 .gleg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 3px 0 8px; }
 .gstory { font-size: 14px; line-height: 1.35; margin-top: 6px; color: var(--ink); -webkit-flex: 0 0 auto; flex: 0 0 auto; }
+#wcap { max-width: 95%; }
+.two { display: grid; grid-template-columns: 1fr 1fr; grid-column-gap: 22px; -webkit-flex: 1 1 0; flex: 1 1 0; min-height: 0; margin-top: 6px; }
+.gt { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.gsmall { font-size: 13px; color: var(--muted); line-height: 1.35; margin-top: 8px; }
+.gsmall a { color: var(--steel); }
+.hb { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; font-size: 15px; margin: 6px 0; }
+.hl { width: 112px; color: var(--ink); }
+.ht { -webkit-flex: 1 1 auto; flex: 1 1 auto; height: 14px; background: rgba(255,255,255,0.1); border-radius: 7px; overflow: hidden; margin: 0 10px; }
+.ht i { display: block; height: 100%; }
+.hb b { font-family: var(--mono); font-weight: 500; min-width: 96px; text-align: right; font-size: 14px; }
+.vbars { display: -webkit-flex; display: flex; height: 150px; -webkit-align-items: stretch; align-items: stretch; }
+.vc { -webkit-flex: 1 1 0; flex: 1 1 0; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: center; align-items: center; margin: 0 3px; }
+.vc b { font-family: var(--mono); font-size: 12px; font-weight: 500; }
+.vc u { text-decoration: none; font-size: 11px; color: var(--muted); }
+.vb { -webkit-flex: 1 1 0; flex: 1 1 0; width: 100%; display: -webkit-flex; display: flex; -webkit-align-items: flex-end; align-items: flex-end; min-height: 0; }
+.vb i { display: block; width: 100%; border-radius: 4px 4px 0 0; }
+.therm { position: relative; height: 34px; background: rgba(255,255,255,0.1); border-radius: 17px; margin-top: 6px; overflow: hidden; }
+.tf { position: absolute; left: 0; top: 0; bottom: 0; background: #4aa3ff; border-radius: 17px; }
+.tm { position: absolute; right: 12px; top: 8px; font-size: 13px; color: var(--muted); }
 #water.grid #wcap { background: rgba(0,0,0,0.5); color: var(--muted); }
 #water.grid #wcap a { color: var(--steel); }
 #lower { -webkit-flex: 0 0 auto; flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; grid-gap: 8px; margin-top: 8px; }
@@ -169,7 +188,7 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
     weatherEvery: 15 * MIN,  weatherStale: 2 * HOUR,
     alertEvery: 10 * MIN,    alertStale: 1 * HOUR,
     launchEvery: 30 * MIN,   launchStale: 12 * HOUR,
-    gridStale: 3 * HOUR, gridRevert: 90 * 1000,
+    gridStale: 3 * HOUR, cycleEvery: 42 * 1000, weeklyStale: 10 * 86400000, shipsStale: 4 * 86400000,
     jfMin: -12, jfMax: -6,
     statusEvery: 10 * MIN,   statusStale: 36 * HOUR,
     slotEvery: 20 * 1000,    slotHold: 60 * 1000,
@@ -759,12 +778,84 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
     return html;
   }
   var waterImgKey = "";
+  var VIEWS = ["water", "grid", "gas", "fuel", "ships"];
+  var VIEW_NAMES = { water: "Water supply", grid: "Electricity", gas: "Natural gas", fuel: "Liquid fuels", ships: "Container ships" };
+  function pct1(x) { return (x > 0 ? "+" : "") + x.toFixed(1) + "%"; }
+  function sgn(x, d) { return (x > 0 ? "+" : (x < 0 ? "\u2212" : "")) + Math.abs(x).toFixed(d); }
+  function hbar(label, val, max, color, txt) {
+    return '<div class="hb"><span class="hl">' + label + '</span><span class="ht"><i style="width:' + Math.max(1, Math.min(100, val / max * 100)).toFixed(1) + "%;background:" + color + '"></i></span><b>' + txt + "</b></div>";
+  }
+  function renderGas() {
+    var g = src.status.data && src.status.data.gas;
+    if (!g) { return '<div class="gwrap"><div class="gh">Natural gas data not loaded yet</div></div>'; }
+    var p = g.pacific, m = now(), mo = zoneParts(m, HOME.tz).mo, draw = (mo >= 11 || mo <= 3);
+    var ok = p.pct_avg5 >= -10;
+    var head = "Pacific gas storage " + p.bcf + " Bcf \u00B7 " + sgn(p.net, 0) + " vs last week \u00B7 " + pct1(p.pct_avg5) + " vs 5-yr avg";
+    var mx = Math.max(p.bcf, p.week_ago, p.year_ago, p.avg5) * 1.08;
+    var fields = [["Aliso Canyon", 86], ["Honor Rancho", 27], ["La Goleta", 21.5], ["Playa del Rey", 2.4]];
+    var fb = "";
+    for (var i = 0; i < fields.length; i++) { fb += hbar(fields[i][0], fields[i][1], 86, "#8fb3d9", "~" + fields[i][1] + " Bcf"); }
+    return '<div class="gwrap"><div class="gh' + (ok ? "" : " bad") + '">' + head + "</div>" +
+      '<div class="gsub">EIA weekly report for week ending ' + esc(g.week) + " (Pacific = CA, OR, WA) \u00B7 " + (draw ? "draw-down season: does storage hold through a cold snap?" : "injection season: is storage filling toward mid-August?") + "</div>" +
+      '<div class="two"><div><div class="gt">Pacific storage, Bcf</div>' +
+      hbar("this week", p.bcf, mx, "#f0c36a", p.bcf) + hbar("last week", p.week_ago, mx, "#8a93a6", p.week_ago) +
+      hbar("year ago", p.year_ago, mx, "#8a93a6", p.year_ago + " (" + pct1(p.pct_yoy) + ")") + hbar("5-yr avg", p.avg5, mx, "#5b6b88", p.avg5) +
+      '<div class="gt" style="margin-top:8px">Lower 48: ' + g.lower48.bcf + " Bcf \u00B7 " + sgn(g.lower48.net, 0) + " w/w \u00B7 " + pct1(g.lower48.pct_avg5) + " vs 5-yr avg</div></div>" +
+      '<div><div class="gt">The end of the pipe: SoCalGas storage fields (approx. nameplate)</div>' + fb +
+      '<div class="gsmall">La Crescenta is about as far downstream as western U.S. gas can get. Aliso Canyon is by far the largest field but runs under a CPUC cap well below nameplate. SoCalGas\u2019s own daily storage and flow-order (OFO) status sits behind its ENVOY system, which I could not reach, so this card shows EIA\u2019s weekly numbers.</div></div></div></div>';
+  }
+  function renderFuel() {
+    var f = src.status.data && src.status.data.fuel;
+    if (!f) { return '<div class="gwrap"><div class="gh">Fuel prices not loaded yet</div></div>'; }
+    var n = f.regular.length, r = f.regular, d = f.diesel, ga = f.gasoline_all;
+    var head = "CA regular $" + r[n - 1].toFixed(2) + " (" + sgn(r[n - 1] - r[n - 2], 2) + " w/w) \u00B7 diesel $" + d[n - 1].toFixed(2) + " (" + sgn(d[n - 1] - d[n - 2], 2) + ")";
+    function col(arr, color, lo, hi) {
+      var h = "";
+      for (var i = 0; i < arr.length; i++) {
+        var pc = Math.max(8, (arr[i] - lo) / (hi - lo) * 100);
+        h += '<div class="vc"><b>' + arr[i].toFixed(2) + '</b><span class="vb"><i style="height:' + pc.toFixed(0) + "%;background:" + color + '"></i></span><u>' + esc(f.weeks[i].slice(0, 5)) + "</u></div>";
+      }
+      return '<div class="vbars">' + h + "</div>";
+    }
+    function rng(arr) { var lo = Math.min.apply(null, arr), hi = Math.max.apply(null, arr); var pad = (hi - lo) * 0.35 + 0.05; return [lo - pad, hi]; }
+    var r1 = rng(r), r2 = rng(d);
+    return '<div class="gwrap"><div class="gh">' + head + "</div>" +
+      '<div class="gsub">EIA weekly retail prices, week of ' + esc(f.weeks[n - 1]) + " \u00B7 " + sgn(r[n - 1] - r[0], 2) + " in six weeks for regular</div>" +
+      '<div class="two"><div><div class="gt">Regular gasoline, $/gal</div>' + col(r, "#f0c36a", r1[0], r1[1]) + "</div>" +
+      '<div><div class="gt">Diesel, $/gal</div>' + col(d, "#8fb3d9", r2[0], r2[1]) + "</div></div>" +
+      '<div class="gsmall">All grades $' + ga[n - 1].toFixed(2) + ". California has 12 refineries processing about 1.5 million barrels of crude a day (CEC). A machine-readable feed for refinery stocks or flaring events was not found, so this card tracks the weekly pump-price change.</div></div>";
+  }
+  function renderShips() {
+    var sh = src.status.data && src.status.data.ships, REC = 60;
+    var ok = sh && sh.as_of && sh.anchor !== null && sh.anchor !== undefined;
+    var head = ok ? "At anchor " + sh.anchor + " \u00B7 at berth " + sh.berth + " \u00B7 due this week " + sh.due_week : "Port of Los Angeles ship counts not entered yet";
+    var anc = ok ? sh.anchor : 0;
+    var html = '<div class="gwrap"><div class="gh">' + head + "</div>" +
+      '<div class="gsub">' + (ok ? "Port of Los Angeles snapshot as of " + esc(sh.as_of) + " (weekdays only: no weekends or city holidays)" : "The port blocks automated requests, so counts are typed into config/ships.json") + "</div>" +
+      '<div class="gt" style="margin-top:6px">Ships at anchor vs the record: ' + REC + " vessels in September 2021 (41 at anchor, 19 drifting)</div>" +
+      '<div class="therm"><span class="tf" style="width:' + Math.max(0.8, anc / REC * 100) + '%"></span><span class="tm">record 60</span></div>' +
+      '<div class="gax"><span>0</span><span>15</span><span>30</span><span>45</span><span>60</span></div>' +
+      '<div class="gsmall">Anchor totals cover the whole San Pedro Bay complex (Los Angeles and Long Beach); berth counts are for the Port of Los Angeles. The port\u2019s forward-looking dashboard, The Signal, shows arrivals three weeks ahead. Data credit: Port of Los Angeles.</div>' +
+      '<div class="gsmall"><a href="https://www.portoflosangeles.org/business/supply-chain/ships" target="_blank" rel="noopener">Port ship counts</a> \u00B7 <a href="https://www.portoflosangeles.org/business/supply-chain/port-optimizer/the-signal" target="_blank" rel="noopener">The Signal</a></div></div>';
+    return html;
+  }
+  function faceDim(v) {
+    var s = src.status.data; if (!s) { return false; }
+    function old(o, lim) { return !!o && (now() - Date.parse(o.fetched || s.generated)) > lim; }
+    if (v === "grid") { return old(s.grid, C.gridStale); }
+    if (v === "gas") { return old(s.gas, C.weeklyStale); }
+    if (v === "fuel") { return old(s.fuel, C.weeklyStale); }
+    if (v === "ships") { return !!(s.ships && s.ships.as_of) && (now() - Date.parse(s.ships.as_of)) > C.shipsStale; }
+    return false;
+  }
+  function dots() { var h = ""; for (var i = 0; i < VIEWS.length; i++) { h += (VIEWS[i] === view ? "\u25CF" : "\u25CB") + " "; } return h; }
+  var CAP_LINKS = { grid: '<a href="https://www.caiso.com/todays-outlook" target="_blank" rel="noopener">CAISO Today\'s Outlook</a>', gas: '<a href="https://ir.eia.gov/ngs/ngs.html" target="_blank" rel="noopener">EIA storage report</a>', fuel: '<a href="https://www.eia.gov/dnav/pet/pet_pri_gnd_dcus_sca_w.htm" target="_blank" rel="noopener">EIA prices</a>', ships: "" };
   function renderWater() {
     var el = document.getElementById("water"), s = src.status.data, w = s && s.wscr, asOf = (w && w.as_of) || "";
-    if (view === "grid") {
-      var gd = s && s.grid, gstale = gd && (now() - Date.parse(gd.fetched || s.generated)) > C.gridStale;
-      el.className = "grid" + (gstale ? " dim" : "");
-      el.innerHTML = renderGrid(el) + '<div id="wcap">tap for water supply \u00B7 <a href="https://www.caiso.com/todays-outlook" target="_blank" rel="noopener">CAISO Today\'s Outlook</a></div>';
+    if (view !== "water") {
+      el.className = "grid" + (faceDim(view) ? " dim" : "");
+      var body = view === "grid" ? renderGrid(el) : (view === "gas" ? renderGas() : (view === "fuel" ? renderFuel() : renderShips()));
+      el.innerHTML = body + '<div id="wcap">' + dots() + VIEW_NAMES[view] + " \u00B7 tap for next" + (CAP_LINKS[view] ? " \u00B7 " + CAP_LINKS[view] : "") + "</div>";
       waterImgKey = "";
       return;
     }
@@ -775,13 +866,15 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
     }
     var dim = !!asOf && (now() - Date.parse(asOf)) > 14 * 86400000;
     el.className = dim ? "dim" : "";
-    document.getElementById("wcap").innerHTML = 'tap for grid status \u00B7 Met report' + (asOf ? " as of " + esc(asOf) : "") + ' \u00B7 <a href="https://www.bewaterwise.com/water_supply_conditions/water_supply_conditions.pdf" target="_blank" rel="noopener">open PDF</a>';
+    document.getElementById("wcap").innerHTML = dots() + "Water supply \u00B7 tap for next \u00B7 Met report" + (asOf ? " as of " + esc(asOf) : "") + ' \u00B7 <a href="https://www.bewaterwise.com/water_supply_conditions/water_supply_conditions.pdf" target="_blank" rel="noopener">open PDF</a>';
   }
-  function toggleView() {
-    view = view === "water" ? "grid" : "water";
-    clearTimeout(revertTimer);
-    if (view === "grid") { revertTimer = setTimeout(function () { view = "water"; renderWater(); }, C.gridRevert); }
-    renderWater();
+  function advanceView() {
+    view = VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length];
+    resetCycle(); renderWater();
+  }
+  function resetCycle() {
+    clearInterval(revertTimer);
+    revertTimer = setInterval(function () { if (!document.hidden) { advanceView(); } }, C.cycleEvery);
   }
   function skyPanel() {
     var ms = now(), so = solsticeInfo(ms), f = moonPhase(ms);
@@ -842,6 +935,9 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
     src.status = { t: t, data: { generated: new Date(t).toISOString(),
       grid: { fetched: new Date(t).toISOString(), slot: "12/09/2026 12:00", status: "Normal", renewables_pct: 64, batteries_mw: -7201, demand_mw: 29416, solar_mw: 14156, reserve_mw: 2782, required_reserve_mw: 1171,
         series: { step: 15, solar: S, wind: Wd, clean_other: Co, nuclear: Nu, gas: Gs, imports: Im, batteries: Ba, demand: De, demand_fc: Df } },
+      gas: { fetched: new Date(t).toISOString(), release: "2026-12-03", week: "2026-11-27", pacific: { bcf: 299, week_ago: 302, year_ago: 316, avg5: 281, net: -3, pct_yoy: -5.4, pct_avg5: 6.4 }, lower48: { bcf: 3834, week_ago: 3858, year_ago: 3925, avg5: 3738, net: -24, pct_yoy: -2.3, pct_avg5: 2.6 } },
+      fuel: { fetched: new Date(t).toISOString(), weeks: ["11/02/26", "11/09/26", "11/16/26", "11/23/26", "11/30/26", "12/07/26"], gasoline_all: [5.862, 5.68, 5.507, 5.4, 5.307, 5.253], regular: [5.748, 5.562, 5.387, 5.274, 5.187, 5.132], diesel: [8.076, 7.897, 7.733, 7.436, 7.184, 6.942] },
+      ships: { as_of: "2026-12-08", anchor: 3, berth: 12, due_week: 9 },
       wscr: {
       as_of: "2026-12-08", sierra_rain_in: 10.1, uc_rain_in: 9.6, sierra_swe_in: 4.5, uc_swe_in: 3.7,
       oroville_maf: 1.48, powell_maf: 6.56, mead_maf: 7.08, swp_san_luis_taf: 967, san_luis_total_maf: 1.5,
@@ -914,12 +1010,13 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
     cards[1].city.addEventListener("click", openPicker);
     document.getElementById("q").addEventListener("input", function (e) { clearTimeout(searchTimer); var v = e.target.value; searchTimer = setTimeout(function () { search(v); }, 350); });
     document.getElementById("main").addEventListener("click", function (e) { if (e.target !== cards[1].city) { closePicker(); } });
-    document.getElementById("water").addEventListener("click", function (e) { var a = e.target; while (a && a !== this) { if (a.tagName === "A") { return; } a = a.parentNode; } toggleView(); });
+    document.getElementById("water").addEventListener("click", function (e) { var a = e.target; while (a && a !== this) { if (a.tagName === "A") { return; } a = a.parentNode; } advanceView(); });
     document.getElementById("slot").addEventListener("click", function () { slotHoldUntil = Date.now() + C.slotHold; renderSlot(true); });
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("pageshow", onVisible);
     if (DEMO) { buildDemo(); }
     fetchConfig();
+    resetCycle();
     refreshDue();
     renderAll();
     setInterval(tick, MIN);
