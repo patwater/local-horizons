@@ -20,6 +20,13 @@ for (const [name, type] of [["chromium", chromium], ["webkit", webkit]]) {
     await page.goto("http://localhost:8765/?demo=1&now=" + encodeURIComponent(now), { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(1200);
     await page.screenshot({ path: `tests/shots/${name}-${label}.png` });
+    if (name === "chromium" && label === "home") {
+      for (const v of ["grid", "gas", "fuel", "ships"]) {
+        await page.click("#water", { position: { x: 200, y: 150 } });
+        await page.waitForTimeout(250);
+        await page.screenshot({ path: `tests/shots/view-${v}.png` });
+      }
+    }
     if (w >= 820 && h < w) {
       const overflow = await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 1);
       if (overflow) { console.error(`FAIL ${name} ${label}: page taller than screen`); failed++; }

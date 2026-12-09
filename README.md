@@ -21,6 +21,9 @@ A single-file wall display for an old iPad: sky, weather and countdowns for thre
 - Water supply panel: the deploy job downloads Met's one-page Water Supply Conditions Report PDF each hour, parses it with `pdftotext`, and publishes the numbers in `status.json`. If a download fails, the last good numbers are kept and the panel dims after 36 hours. `config/water_seed.json` holds the December 8, 2026 snapshot as a first-deploy fallback.
 - Demo mode: `?demo=1&now=2026-12-09T20:00:00Z` shows sample data for every panel.
 
+- The big panel cycles every 42 seconds through water supply, electricity (CAISO), natural gas (EIA weekly storage), liquid fuels (EIA California pump prices) and container ships. Tap it to jump to the next face.
+- Container ship counts: the Port of Los Angeles blocks automated requests, so type the counts from the port's ships page into `config/ships.json` (set `as_of`, `anchor`, `berth`, `due_week`) and push.
+
 ## Checks
 
 ```
