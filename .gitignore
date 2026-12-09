@@ -1,0 +1,5 @@
+status.json
+dist/
+.cache/
+node_modules/
+tests/shots/

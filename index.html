@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Horizon Board</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Horizon">
+<meta name="theme-color" content="#0b1226">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Instrument+Serif&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #070b16;
+  --panel: rgba(255,255,255,0.07);
+  --ink: #f2efe8;
+  --muted: #a8b3c7;
+  --gold: #f0c36a;
+  --steel: #8fb3d9;
+  --alert: #ffd400;
+  --alert-ink: #1a1200;
+  --vh: 768px;
+  --display: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --body: "IBM Plex Sans", -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", Menlo, Courier, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: var(--body); -webkit-text-size-adjust: 100%; }
+body { overflow: hidden; }
+#app { height: var(--vh); display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; padding: 8px 10px 8px; padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+header { -webkit-flex: 0 0 auto; flex: 0 0 auto; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-flex-wrap: wrap; flex-wrap: wrap; min-height: 48px; }
+header > * { margin-right: 14px; }
+h1 { font-family: var(--display); font-weight: 400; font-size: 28px; margin: 0 14px 0 0; letter-spacing: 0.5px; }
+#homeclock { font-family: var(--mono); font-size: 22px; color: var(--gold); }
+#unit { font-family: var(--body); font-size: 15px; color: var(--ink); background: var(--panel); border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; min-height: 44px; padding: 0 14px; }
+#ageNote { font-size: 12px; white-space: nowrap; overflow: hidden; color: var(--muted); -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; }
+#radio { display: -webkit-flex; display: flex; margin-right: 0; }
+#radio a { display: block; min-height: 44px; line-height: 44px; padding: 0 10px; margin-left: 5px; border-radius: 8px; background: var(--panel); border: 1px solid rgba(255,255,255,0.2); color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 500; white-space: nowrap; }
+#radio a:active { background: rgba(255,255,255,0.22); }
+#main { -webkit-flex: 6 1 0; flex: 6 1 0; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-gap: 8px; margin-top: 6px; position: relative; }
+#lower { -webkit-flex: 4 1 0; flex: 4 1 0; min-height: 0; display: grid; grid-template-columns: 1fr 1.25fr 1fr; grid-gap: 8px; margin-top: 8px; }
+.card { position: relative; overflow: hidden; border-radius: 14px; min-height: 0; min-width: 0; }
+.sky { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.stars { position: absolute; top: 0; right: 0; bottom: 0; left: 0; opacity: 0; }
+.stars i { position: absolute; width: 2px; height: 2px; border-radius: 1px; background: #fff; }
+.fx { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; pointer-events: none; }
+.fx i { position: absolute; top: -20px; display: block; }
+.fx.rain i { width: 1px; height: 14px; background: rgba(190,210,240,0.6); -webkit-animation: fall 0.9s linear infinite; animation: fall 0.9s linear infinite; }
+.fx.snow i { width: 4px; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.85); -webkit-animation: fall 6s linear infinite; animation: fall 6s linear infinite; }
+.fx.fog { background: rgba(200,205,215,0.28); }
+.paused .fx i { -webkit-animation-play-state: paused; animation-play-state: paused; }
+@-webkit-keyframes fall { from { -webkit-transform: translateY(0); } to { -webkit-transform: translateY(400px); } }
+@keyframes fall { from { transform: translateY(0); } to { transform: translateY(400px); } }
+.cardbody { position: relative; z-index: 2; height: 100%; padding: 12px 14px; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; text-shadow: 0 1px 4px rgba(0,0,0,0.45); }
+.cardtop { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; -webkit-align-items: baseline; align-items: baseline; }
+.city { font-family: var(--display); font-size: 30px; line-height: 1.05; }
+.city.pick { cursor: pointer; border-bottom: 1px dashed rgba(255,255,255,0.5); }
+#picker { display: none; position: absolute; z-index: 30; top: 52px; right: 10px; width: 340px; background: #141b2e; border: 1px solid rgba(255,255,255,0.25); border-radius: 12px; padding: 10px; box-shadow: 0 6px 30px rgba(0,0,0,0.6); }
+#picker input { width: 100%; font-size: 18px; min-height: 44px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.3); background: #0b1020; color: var(--ink); }
+#picker a { display: block; min-height: 44px; line-height: 44px; padding: 0 8px; font-size: 16px; color: var(--ink); border-top: 1px solid rgba(255,255,255,0.1); }
+#picker .small { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+.ctime { font-family: var(--mono); font-size: 18px; }
+.temp { font-family: var(--mono); font-size: 52px; line-height: 1; margin-top: 4px; }
+.cond { font-size: 16px; opacity: 0.92; margin-top: 2px; }
+.cardmid { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; }
+.horizon { font-family: var(--mono); font-size: 22px; font-weight: 500; }
+.horizon2 { font-family: var(--mono); font-size: 16px; opacity: 0.85; }
+.arc { display: block; width: 100%; height: 56px; margin-top: 6px; }
+.panel { background: var(--panel); border-radius: 14px; padding: 12px 16px; overflow: hidden; min-height: 0; min-width: 0; position: relative; }
+.panel h2 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 0 6px; color: var(--gold); }
+.panel p { margin: 4px 0; font-size: 17px; line-height: 1.3; }
+.panel .small { font-size: 13px; color: var(--muted); }
+.row { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; font-size: 18px; margin: 4px 0; }
+.row b { font-family: var(--mono); font-weight: 500; }
+.dim { opacity: 0.45; }
+.wrow { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; font-size: 15px; margin: 3px 0; }
+.wl { width: 104px; white-space: nowrap; font-size: 14px; }
+.wbar { -webkit-flex: 1 1 auto; flex: 1 1 auto; height: 10px; background: rgba(255,255,255,0.15); border-radius: 5px; margin: 0 8px; overflow: hidden; }
+.wbar i { display: block; height: 100%; background: var(--steel); }
+.wrow b { font-family: var(--mono); font-weight: 500; width: 42px; text-align: right; }
+.wd { width: 70px; text-align: right; color: var(--muted); font-size: 13px; }
+.wgrid { display: grid; grid-template-columns: 1fr 1fr; grid-gap: 2px 14px; margin-top: 6px; font-size: 14px; }
+.wgrid div { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; }
+.wgrid b { font-family: var(--mono); font-weight: 500; }
+.warn { color: #ffb4a8; }
+#fire { display: none; position: absolute; z-index: 20; top: 0; left: 0; right: 0; background: var(--alert); color: var(--alert-ink); border-radius: 14px; padding: 12px 18px; font-size: 26px; font-weight: 600; line-height: 1.2; box-shadow: 0 4px 24px rgba(0,0,0,0.5); }
+#fire small { display: block; font-size: 15px; font-weight: 500; }
+.hidden { display: none !important; }
+@media (max-width: 819px), (orientation: portrait) {
+  body { overflow: auto; }
+  #app { height: auto; min-height: var(--vh); }
+  #main, #lower { display: block; -webkit-flex: none; flex: none; }
+  .card { height: 300px; margin-bottom: 8px; }
+  .panel { margin-bottom: 8px; min-height: 180px; }
+  #radio { margin-top: 6px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Horizon Board</h1>
+    <span id="homeclock">--:--</span>
+    <button id="unit" type="button">&deg;F</button>
+    <span id="ageNote"></span>
+    <nav id="radio" aria-label="Radio"></nav>
+  </header>
+  <div id="picker"><input id="q" type="search" placeholder="Search for a city" autocomplete="off" autocorrect="off" autocapitalize="words"><div id="results"></div></div>
+  <section id="main">
+    <div id="fire" role="alert"></div>
+  </section>
+  <section id="lower">
+    <div class="panel" id="garden"></div>
+    <div class="panel" id="water"></div>
+    <div class="panel" id="slot"></div>
+  </section>
+</div>
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- constants: every interval and staleness limit lives here ---------- */
+  var MIN = 60 * 1000, HOUR = 60 * MIN;
+  var C = {
+    weatherEvery: 15 * MIN,  weatherStale: 2 * HOUR,
+    alertEvery: 10 * MIN,    alertStale: 1 * HOUR,
+    launchEvery: 30 * MIN,   launchStale: 12 * HOUR,
+    statusEvery: 10 * MIN,   statusStale: 36 * HOUR,
+    slotEvery: 20 * 1000,    slotHold: 60 * 1000,
+    timeout: 20 * 1000,
+    reloadHour: 3, reloadMinute: 30,
+    aqiThreshold: 101, gustThreshold: 35
+  };
+  var HOME = { name: "La Crescenta", lat: 34.23, lon: -118.24, tz: "America/Los_Angeles" };
+  var PARK_CITY = { name: "Park City", lat: 40.65, lon: -111.50, tz: "America/Denver" };
+  var DEFAULT_PLACES = [HOME, PARK_CITY];
+  var NPLACES = 2;
+  var DEFAULT_RADIO = [
+    { name: "KNX", label: "KNX News 1070", url: "https://www.audacy.com/stations/knxnews" },
+    { name: "KROQ", label: "KROQ 106.7", url: "https://www.audacy.com/kroq" },
+    { name: "Jack", label: "93.1 Jack FM", url: "https://www.audacy.com/931jackfm" },
+    { name: "KUSC", label: "91.5 KUSC", url: "https://www.kusc.org/listen/" }
+  ];
+
+  var params = {};
+  (function () {
+    var q = location.search.replace(/^\?/, "").split("&");
+    for (var i = 0; i < q.length; i++) {
+      if (!q[i]) { continue; }
+      var kv = q[i].split("=");
+      params[decodeURIComponent(kv[0])] = decodeURIComponent((kv[1] || "").replace(/\+/g, " "));
+    }
+  })();
+  var DEMO = params.demo === "1";
+  var fixedNow = null;
+  if (DEMO && params.now) {
+    var pn = Date.parse(params.now);
+    if (!isNaN(pn)) { fixedNow = pn; }
+  }
+  function now() { return fixedNow !== null ? fixedNow : Date.now(); }
+
+  /* ---------- safe storage ---------- */
+  function store(key, val) {
+    try { if (val === undefined) { var s = localStorage.getItem("hb." + key); return s === null ? null : JSON.parse(s); }
+      localStorage.setItem("hb." + key, JSON.stringify(val)); } catch (e) { return null; }
+    return null;
+  }
+
+  /* ---------- the single network function ---------- */
+  function getJson(url, cb) {
+    var done = false;
+    function finish(err, data) { if (done) { return; } done = true; clearTimeout(timer); try { cb(err, data); } catch (e) { if (window.console) { console.warn("getJson callback", e); } } }
+    var timer = setTimeout(function () { finish(new Error("timeout"), null); }, C.timeout);
+    try {
+      fetch(url, { cache: "no-store" }).then(function (r) {
+        if (!r.ok) { throw new Error("http " + r.status); }
+        return r.json();
+      }).then(function (j) { finish(null, j); }, function (e) { finish(e, null); });
+    } catch (e2) { finish(e2, null); }
+  }
+
+  /* ---------- state ---------- */
+  var places = loadPlaces();
+  var unitC = store("unitC") === true;
+  var radio = DEFAULT_RADIO;
+  var src = {
+    weather: [], alerts: { t: 0, data: null }, launch: { t: 0, data: store("launches") },
+    status: { t: 0, data: null }
+  };
+  var due = { weather: 0, alerts: 0, launch: 0, status: 0 };
+  var cards = [];
+  var slotIndex = 0, slotHoldUntil = 0, slotKeys = [];
+
+  function loadPlaces() {
+    var p = store("places");
+    // older versions stored three places; keep the second one unless it was the old Reykjavik default
+    if (p && p.length >= 2) {
+      var c = p[1];
+      if (c && typeof c.lat === "number" && typeof c.lon === "number" && c.tz && c.name !== "Reykjavik") { return [HOME, c]; }
+    }
+    return DEFAULT_PLACES;
+  }
+
+  /* ---------- solar math (computed locally, never from an API) ---------- */
+  var RAD = Math.PI / 180;
+  function mod(a, n) { return ((a % n) + n) % n; }
+  function elevation(ms, lat, lon) {
+    var n = ms / 86400000 + 2440587.5 - 2451545.0;
+    var L = mod(280.46 + 0.9856474 * n, 360);
+    var g = mod(357.528 + 0.9856003 * n, 360) * RAD;
+    var lam = (L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * RAD;
+    var eps = (23.439 - 0.0000004 * n) * RAD;
+    var dec = Math.asin(Math.sin(eps) * Math.sin(lam));
+    var ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam));
+    var gmst = mod(280.46061837 + 360.98564736629 * n, 360) * RAD;
+    var lha = gmst + lon * RAD - ra;
+    var la = lat * RAD;
+    return Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(lha)) / RAD;
+  }
+  var HORIZON = -0.833;
+  function isDay(ms, lat, lon) { return elevation(ms, lat, lon) > HORIZON; }
+  function findTransition(ms, lat, lon, dir) {
+    // scan 10 minute steps up to 30 hours; returns time of first sign change or null
+    var step = 10 * MIN * dir, prev = elevation(ms, lat, lon) > HORIZON, t = ms;
+    for (var i = 0; i < 180; i++) {
+      var nt = t + step, cur = elevation(nt, lat, lon) > HORIZON;
+      if (cur !== prev) {
+        var a = t, b = nt;
+        for (var k = 0; k < 12; k++) {
+          var m = (a + b) / 2;
+          if ((elevation(m, lat, lon) > HORIZON) === prev) { a = m; } else { b = m; }
+        }
+        return (a + b) / 2;
+      }
+      t = nt;
+    }
+    return null;
+  }
+  function hm(msDiff) {
+    var m = Math.round(Math.abs(msDiff) / MIN), h = Math.floor(m / 60), mm = m % 60;
+    return h + ":" + (mm < 10 ? "0" : "") + mm;
+  }
+  function horizonLines(ms, p) {
+    var day = isDay(ms, p.lat, p.lon);
+    var nxt = findTransition(ms, p.lat, p.lon, 1), prv = findTransition(ms, p.lat, p.lon, -1);
+    var l1, l2 = "";
+    if (nxt === null) { l1 = day ? "midnight sun" : "polar night"; }
+    else { l1 = "-" + hm(nxt - ms) + (day ? " tilset" : " tilrise"); }
+    if (prv !== null) { l2 = "+" + hm(ms - prv) + (day ? " pastrise" : " pastset"); }
+    return { day: day, l1: l1, l2: l2 };
+  }
+
+  /* ---------- time zones via Intl ---------- */
+  function zoneParts(ms, tz) {
+    try {
+      var f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      var parts = f.formatToParts(new Date(ms)), o = {};
+      for (var i = 0; i < parts.length; i++) { o[parts[i].type] = parts[i].value; }
+      var h = parseInt(o.hour, 10); if (h === 24) { h = 0; }
+      return { y: +o.year, mo: +o.month, d: +o.day, h: h, mi: +o.minute, s: +o.second };
+    } catch (e) {
+      var d = new Date(ms);
+      return { y: d.getFullYear(), mo: d.getMonth() + 1, d: d.getDate(), h: d.getHours(), mi: d.getMinutes(), s: d.getSeconds() };
+    }
+  }
+  function clock(ms, tz) { var z = zoneParts(ms, tz); return z.h + ":" + (z.mi < 10 ? "0" : "") + z.mi; }
+  function localMidnight(ms, tz) { var z = zoneParts(ms, tz); return ms - ((z.h * 60 + z.mi) * 60 + z.s) * 1000; }
+
+  /* ---------- moon, solstice ---------- */
+  function moonPhase(ms) {
+    var days = (ms - Date.UTC(2000, 0, 6, 18, 14)) / 86400000;
+    return mod(days, 29.530588853) / 29.530588853;
+  }
+  function moonName(f) {
+    var names = ["new moon", "waxing crescent", "first quarter", "waxing gibbous", "full moon", "waning gibbous", "last quarter", "waning crescent"];
+    return names[Math.floor(f * 8 + 0.5) % 8];
+  }
+  function daylightMinutes(ms, p) {
+    var start = localMidnight(ms, p.tz), c = 0;
+    for (var i = 0; i < 288; i++) { if (elevation(start + i * 5 * MIN, p.lat, p.lon) > HORIZON) { c += 5; } }
+    return c;
+  }
+  function solsticeInfo(ms) {
+    var z = zoneParts(ms, HOME.tz), y = z.y;
+    var sol = Date.UTC(y, 11, 21, 12);
+    if (ms > sol + 12 * HOUR) { sol = Date.UTC(y + 1, 11, 21, 12); y = y + 1; }
+    var prev = Date.UTC(y - 1, 11, 21, 12);
+    var days = Math.round((sol - ms) / 86400000);
+    return { days: days, sinceDays: Math.round((ms - prev) / 86400000), solMs: sol, prevMs: prev };
+  }
+
+  /* ---------- units and weather text ---------- */
+  function tmp(f) { if (f === null || f === undefined) { return "--"; } return Math.round(unitC ? (f - 32) * 5 / 9 : f) + "°" + (unitC ? "C" : "F"); }
+  function spd(mph) { return Math.round(unitC ? mph * 1.609 : mph) + (unitC ? " km/h" : " mph"); }
+  function rainLen(inch) { return unitC ? (inch * 25.4).toFixed(0) + " mm" : inch.toFixed(2) + " in"; }
+  function wxText(code) {
+    if (code === 0) { return "clear"; }
+    if (code <= 2) { return "partly cloudy"; }
+    if (code === 3) { return "overcast"; }
+    if (code === 45 || code === 48) { return "fog"; }
+    if (code >= 51 && code <= 57) { return "drizzle"; }
+    if (code >= 61 && code <= 67) { return "rain"; }
+    if (code >= 71 && code <= 77) { return "snow"; }
+    if (code >= 80 && code <= 82) { return "showers"; }
+    if (code === 85 || code === 86) { return "snow showers"; }
+    if (code >= 95) { return "thunderstorm"; }
+    return "";
+  }
+  function wxKind(code) {
+    if (code === 45 || code === 48) { return "fog"; }
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95) { return "rain"; }
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) { return "snow"; }
+    return "";
+  }
+
+  /* ---------- sky colors ---------- */
+  var STOPS = [
+    { e: -18, top: [8, 12, 28],   bot: [16, 24, 50] },
+    { e: -6,  top: [20, 32, 70],  bot: [58, 78, 120] },
+    { e: -0.8, top: [58, 78, 130], bot: [214, 122, 84] },
+    { e: 6,   top: [96, 140, 190], bot: [240, 190, 110] },
+    { e: 30,  top: [70, 130, 195], bot: [170, 205, 230] }
+  ];
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function mix(c1, c2, t) { return [lerp(c1[0], c2[0], t), lerp(c1[1], c2[1], t), lerp(c1[2], c2[2], t)]; }
+  function rgb(c) { return "rgb(" + Math.round(c[0]) + "," + Math.round(c[1]) + "," + Math.round(c[2]) + ")"; }
+  function skyColors(e, cloud) {
+    var i = 0;
+    if (e <= STOPS[0].e) { i = -1; }
+    else { while (i < STOPS.length - 2 && e > STOPS[i + 1].e) { i++; } }
+    var top, bot;
+    if (i === -1) { top = STOPS[0].top; bot = STOPS[0].bot; }
+    else if (e >= STOPS[STOPS.length - 1].e) { top = STOPS[STOPS.length - 1].top; bot = STOPS[STOPS.length - 1].bot; }
+    else {
+      var t = (e - STOPS[i].e) / (STOPS[i + 1].e - STOPS[i].e);
+      top = mix(STOPS[i].top, STOPS[i + 1].top, t); bot = mix(STOPS[i].bot, STOPS[i + 1].bot, t);
+    }
+    var lum = (top[0] + top[1] + top[2]) / 3 * 0.7 + 30;
+    var grey = [lum, lum, lum + 6], k = Math.min(0.75, (cloud || 0) / 100 * 0.75);
+    return { top: rgb(mix(top, grey, k)), bot: rgb(mix(bot, grey, k)) };
+  }
+
+  /* ---------- building the sky cards ---------- */
+  function buildCard(i) {
+    var el = document.createElement("div");
+    el.className = "card";
+    var starHtml = "";
+    for (var s = 0; s < 40; s++) {
+      starHtml += '<i style="left:' + ((s * 37 + i * 11) % 100) + '%;top:' + ((s * 53 + i * 7) % 70) + '%"></i>';
+    }
+    var fxHtml = "";
+    el.innerHTML = '<div class="sky"></div><div class="stars">' + starHtml + '</div><div class="fx"></div>' +
+      '<div class="cardbody"><div class="cardtop"><span class="city"></span><span class="ctime"></span></div>' +
+      '<div class="temp">--</div><div class="cond"></div><div class="cardmid"></div>' +
+      '<svg class="arc" viewBox="0 0 300 56" preserveAspectRatio="none"></svg>' +
+      '<div class="horizon"></div><div class="horizon2"></div></div>';
+    document.getElementById("main").appendChild(el);
+    return {
+      el: el, sky: el.querySelector(".sky"), stars: el.querySelector(".stars"), fx: el.querySelector(".fx"),
+      city: el.querySelector(".city"), ctime: el.querySelector(".ctime"), temp: el.querySelector(".temp"),
+      cond: el.querySelector(".cond"), arc: el.querySelector(".arc"), h1: el.querySelector(".horizon"),
+      h2: el.querySelector(".horizon2"), kind: "", fxHtml: fxHtml
+    };
+  }
+  function setFx(card, kind) {
+    if (card.kind === kind) { return; }
+    card.kind = kind;
+    card.fx.className = "fx " + kind;
+    var html = "";
+    if (kind === "rain" || kind === "snow") {
+      var n = kind === "rain" ? 40 : 30;
+      for (var i = 0; i < n; i++) {
+        html += '<i style="left:' + ((i * 29) % 100) + '%;-webkit-animation-delay:-' + ((i * 0.37) % 6).toFixed(2) + 's;animation-delay:-' + ((i * 0.37) % 6).toFixed(2) + 's"></i>';
+      }
+    }
+    card.fx.innerHTML = html;
+  }
+  function drawArc(card, p, ms) {
+    var start = localMidnight(ms, p.tz), pts = [], i, minE = 90, maxE = -90, es = [];
+    for (i = 0; i <= 48; i++) { var e = elevation(start + i * 30 * MIN, p.lat, p.lon); es.push(e); }
+    var top = 70, bot = -30, H = 56, W = 300;
+    function y(e) { var v = Math.max(bot, Math.min(top, e)); return H - ((v - bot) / (top - bot)) * H; }
+    for (i = 0; i <= 48; i++) { pts.push((i / 48 * W).toFixed(1) + "," + y(es[i]).toFixed(1)); }
+    var frac = ((ms - start) / (24 * HOUR)); frac = Math.max(0, Math.min(1, frac));
+    var ne = elevation(ms, p.lat, p.lon), hy = y(HORIZON);
+    card.arc.innerHTML = '<line x1="0" x2="300" y1="' + hy.toFixed(1) + '" y2="' + hy.toFixed(1) + '" stroke="rgba(255,255,255,0.35)" stroke-dasharray="3 4"/>' +
+      '<polyline fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="2" points="' + pts.join(" ") + '"/>' +
+      '<circle cx="' + (frac * W).toFixed(1) + '" cy="' + y(ne).toFixed(1) + '" r="5" fill="' + (ne > HORIZON ? "#f0c36a" : "#8fb3d9") + '"/>';
+  }
+  function currentWx(i) { var w = src.weather[i]; return w && w.data && w.data.current ? w.data.current : null; }
+  function stale(t, limit) { return !t || (now() - t) > limit; }
+
+  function renderCards() {
+    var ms = now();
+    for (var i = 0; i < NPLACES; i++) {
+      var p = places[i], card = cards[i], cur = currentWx(i);
+      var h = horizonLines(ms, p), e = elevation(ms, p.lat, p.lon);
+      var cloud = cur ? cur.cloud_cover : 40;
+      var col = skyColors(e, cloud);
+      card.sky.style.background = "linear-gradient(" + col.top + "," + col.bot + ")";
+      var starOp = Math.max(0, Math.min(1, (-3 - e) / 9)) * (1 - Math.min(1, (cloud || 0) / 90));
+      card.stars.style.opacity = starOp.toFixed(2);
+      card.city.textContent = p.name + (i === 1 ? " \u25BE" : "");
+      if (i === 1) { card.city.className = "city pick"; }
+      card.ctime.textContent = clock(ms, p.tz);
+      card.h1.textContent = h.l1; card.h2.textContent = h.l2;
+      card.h1.style.color = h.day ? "#f7d58a" : "#a9c6e8";
+      var w = src.weather[i];
+      card.temp.textContent = cur ? tmp(cur.temperature_2m) : "--";
+      var txt = cur ? wxText(cur.weather_code) : "waiting for weather";
+      if (cur && w && stale(w.t, C.weatherStale)) { txt += " · data " + ageText(w.t) + " old"; card.el.className = "card dim"; }
+      else { card.el.className = "card" + (document.hidden ? " paused" : ""); }
+      card.cond.textContent = txt;
+      setFx(card, cur && !stale(w.t, C.weatherStale) ? wxKind(cur.weather_code) : "");
+      drawArc(card, p, ms);
+    }
+    document.getElementById("homeclock").textContent = clock(ms, HOME.tz);
+  }
+
+  function ageText(t) {
+    var m = Math.round((now() - t) / MIN);
+    if (m < 60) { return m + "m"; }
+    if (m < 2880) { return Math.round(m / 60) + "h"; }
+    return Math.round(m / 1440) + "d";
+  }
+  function renderAge() {
+    var bits = [], w0 = src.weather[0];
+    bits.push("wx " + (w0 && w0.t ? ageText(w0.t) : "pending"));
+    if (src.status.t) { bits.push("pipe " + ageText(src.status.t)); }
+    document.getElementById("ageNote").textContent = bits.join(" · ") + (DEMO ? " · demo" : "");
+  }
+
+  /* ---------- weather fetch ---------- */
+  function weatherUrl(p) {
+    return "https://api.open-meteo.com/v1/forecast?latitude=" + p.lat + "&longitude=" + p.lon +
+      "&current=temperature_2m,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m,is_day" +
+      "&hourly=soil_temperature_6cm,wind_gusts_10m" +
+      "&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,et0_fao_evapotranspiration,wind_gusts_10m_max" +
+      "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&past_days=7&forecast_days=7&timezone=auto";
+  }
+  function fetchWeather() {
+    if (DEMO) { return; }
+    for (var i = 0; i < NPLACES; i++) {
+      (function (i) {
+        var p0 = places[i];
+        getJson(weatherUrl(p0), function (err, d) {
+          if (!err && d && d.current && places[i].lat === p0.lat && places[i].lon === p0.lon) { src.weather[i] = { t: now(), data: d }; renderAll(); }
+        });
+      })(i);
+    }
+  }
+  function fetchAlerts() {
+    if (DEMO) { return; }
+    var p = HOME, got = { nws: null, aqi: null }, pending = 2;
+    function fin() { pending--; if (pending === 0) { src.alerts = { t: Date.now(), data: got }; renderAll(); } }
+    getJson("https://api.weather.gov/alerts/active?point=" + p.lat + "," + p.lon, function (err, d) { if (!err && d && d.features) { got.nws = d.features; } fin(); });
+    getJson("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" + p.lat + "&longitude=" + p.lon + "&current=us_aqi", function (err, d) { if (!err && d && d.current) { got.aqi = d.current.us_aqi; } fin(); });
+  }
+  function fetchLaunches() {
+    if (DEMO) { return; }
+    getJson("https://ll.thespacedevs.com/2.2.0/launch/upcoming/?lsp__name=SpaceX&limit=6", function (err, d) {
+      if (!err && d && d.results) {
+        var out = [];
+        for (var i = 0; i < d.results.length; i++) {
+          var r = d.results[i];
+          out.push({ name: r.name || "launch", net: r.net, pad: (r.pad && r.pad.name) || "", loc: (r.pad && r.pad.location && r.pad.location.name) || "", status: (r.status && r.status.abbrev) || "" });
+        }
+        src.launch = { t: Date.now(), data: out }; store("launches", { t: Date.now(), list: out }); renderAll();
+      }
+    });
+  }
+  function fetchStatus() {
+    if (DEMO) { return; }
+    getJson("status.json?ts=" + Date.now(), function (err, d) {
+      if (!err && d && typeof d === "object") { src.status = { t: Date.parse(d.generated) || Date.now(), data: d }; renderAll(); }
+    });
+  }
+  function fetchConfig() {
+    if (DEMO) { return; }
+    getJson("config/radio.json", function (err, d) {
+      if (!err && d && d.length) {
+        var ok = [];
+        for (var i = 0; i < d.length; i++) { if (d[i] && d[i].label && /^https:\/\//.test(d[i].url || "")) { ok.push(d[i]); } }
+        if (ok.length) { radio = ok; renderRadio(); }
+      }
+    });
+  }
+  function refreshDue() {
+    var n = Date.now();
+    if (n >= due.weather) { due.weather = n + C.weatherEvery; fetchWeather(); }
+    if (n >= due.alerts) { due.alerts = n + C.alertEvery; fetchAlerts(); }
+    if (n >= due.launch) { due.launch = n + C.launchEvery; fetchLaunches(); }
+    if (n >= due.status) { due.status = n + C.statusEvery; fetchStatus(); }
+  }
+
+  /* ---------- radio ---------- */
+  function renderRadio() {
+    var nav = document.getElementById("radio"), html = "";
+    for (var i = 0; i < radio.length; i++) {
+      html += '<a href="' + String(radio[i].url).replace(/"/g, "") + '" target="_blank" rel="noopener">' + String(radio[i].label).replace(/</g, "&lt;") + "</a>";
+    }
+    nav.innerHTML = html;
+  }
+
+  /* ---------- garden panel (home only) ---------- */
+  function sum(arr, from, to) { var s = 0; for (var i = from; i < to && i < arr.length; i++) { s += arr[i] || 0; } return s; }
+  function renderGarden() {
+    var el = document.getElementById("garden"), w = src.weather[0], html = "<h2>Garden</h2>";
+    if (!w || !w.data || !w.data.daily) { el.innerHTML = html + '<p class="small">waiting for weather</p>'; return; }
+    var d = w.data.daily, dim = stale(w.t, C.weatherStale);
+    // daily arrays: indices 0..6 are the past 7 days, 7 is today, 8..13 ahead
+    var lows = [], i, minLow = 999, minIdx = 7;
+    for (i = 7; i <= 9 && i < d.temperature_2m_min.length; i++) { if (d.temperature_2m_min[i] < minLow) { minLow = d.temperature_2m_min[i]; minIdx = i; } }
+    var when = minIdx === 7 ? "tonight" : (minIdx === 8 ? "tomorrow night" : "in 2 nights");
+    if (minLow <= 32) { html += '<p class="warn"><b>Frost ' + when + '</b>, low ' + tmp(minLow) + '. Cover tender plants.</p>'; }
+    else if (minLow <= 36) { html += '<p class="warn"><b>Near frost ' + when + '</b>, low ' + tmp(minLow) + '.</p>'; }
+    else { html += '<p>No frost in the next 3 nights (lowest ' + tmp(minLow) + ').</p>'; }
+    var ahead = sum(d.precipitation_sum, 7, 14), rain7 = sum(d.precipitation_sum, 0, 7), et7 = sum(d.et0_fao_evapotranspiration, 0, 7);
+    var advice;
+    if (ahead >= 0.5) { advice = "Hold off watering: " + rainLen(ahead) + " of rain forecast."; }
+    else if (et7 - rain7 > 0.35) { advice = "Water deeply: last 7 days of rain trail evaporation by " + rainLen(et7 - rain7) + "."; }
+    else { advice = "Soil should hold. No watering needed."; }
+    html += "<p>" + advice + "</p>";
+    var gust = 0;
+    for (i = 7; i <= 9 && i < d.wind_gusts_10m_max.length; i++) { gust = Math.max(gust, d.wind_gusts_10m_max[i] || 0); }
+    if (gust >= 35) { html += '<p class="warn">Gusts to ' + spd(gust) + ' ahead: stake things.</p>'; }
+    var soil = w.data.hourly && w.data.hourly.soil_temperature_6cm, sNow = null;
+    if (soil) { sNow = soil[Math.min(soil.length - 1, 7 * 24 + Math.min(23, zoneParts(now(), HOME.tz).h))]; }
+    if (sNow !== null && sNow !== undefined) { html += '<p class="small">Soil at 6 cm: ' + tmp(sNow) + '</p>'; }
+    if (dim) { html += '<p class="small warn">Weather data ' + ageText(w.t) + ' old</p>'; }
+    el.innerHTML = html;
+    el.className = "panel" + (dim ? " dim" : "");
+  }
+
+  /* ---------- fire banner ---------- */
+  function renderFire() {
+    var box = document.getElementById("fire"), reasons = [], a = src.alerts, w = src.weather[0], note = "";
+    if (!a.data || stale(a.t, C.alertStale)) { note = "fire/air alerts unavailable"; }
+    else {
+      if (a.data.nws) {
+        for (var i = 0; i < a.data.nws.length; i++) {
+          var ev = a.data.nws[i].properties && a.data.nws[i].properties.event;
+          if (ev === "Red Flag Warning") { reasons.push("Red Flag Warning (NWS)"); break; }
+        }
+      }
+      if (typeof a.data.aqi === "number" && a.data.aqi >= C.aqiThreshold) { reasons.push("Air quality AQI " + Math.round(a.data.aqi)); }
+    }
+    if (w && w.data && !stale(w.t, C.weatherStale)) {
+      var cur = w.data.current.wind_gusts_10m || 0;
+      if (cur >= C.gustThreshold) { reasons.push("Gusts " + spd(cur) + " observed"); }
+      else {
+        var hr = w.data.hourly.wind_gusts_10m, h0 = 7 * 24 + zoneParts(now(), HOME.tz).h, mx = 0;
+        for (var j = h0; j <= h0 + 12 && j < hr.length; j++) { mx = Math.max(mx, hr[j] || 0); }
+        if (mx >= C.gustThreshold) { reasons.push("Gusts to " + spd(mx) + " forecast within 12h"); }
+      }
+    }
+    var fn = document.getElementById("ageNote");
+    if (reasons.length) { box.style.display = "block"; box.innerHTML = reasons.join(" · ") + "<small>Fire weather, La Crescenta</small>"; }
+    else { box.style.display = "none"; }
+    fn.setAttribute("data-fire", note);
+    if (note) { fn.textContent = fn.textContent + (fn.textContent ? " · " : "") + note; }
+  }
+
+  /* ---------- rotating info slot ---------- */
+  function launchPanel() {
+    var l = src.launch.data;
+    if (l && l.list) { src.launch.t = src.launch.t || l.t; l = l.list; }
+    if (!l || !l.length) { return null; }
+    var dim = stale(src.launch.t || (src.launch.data && src.launch.data.t), C.launchStale);
+    var html = "<h2>SpaceX launches</h2>";
+    for (var i = 0; i < l.length && i < 3; i++) {
+      var t = Date.parse(l[i].net), when = isNaN(t) ? "TBD" : clock(t, HOME.tz) + " " + zoneParts(t, HOME.tz).mo + "/" + zoneParts(t, HOME.tz).d;
+      html += '<div class="row"><span>' + esc(l[i].name) + '</span><b>' + when + "</b></div>";
+      html += '<div class="small">' + esc(l[i].pad + (l[i].loc ? ", " + l[i].loc : "")) + (l[i].status ? " · " + esc(l[i].status) : "") + "</div>";
+    }
+    if (dim) { html += '<p class="small warn">launch data is old</p>'; }
+    return { html: html, dim: dim };
+  }
+  var CAP = { oroville: 3.42, powell: 24.3, mead: 26.2, swp: 1.06, sanluis: 2.03 };
+  function bar(label, pct, detail) {
+    var p = Math.max(0, Math.min(100, Math.round(pct)));
+    return '<div class="wrow"><span class="wl">' + label + '</span><span class="wbar"><i style="width:' + p + '%"></i></span><b>' + p + '%</b><span class="wd">' + detail + "</span></div>";
+  }
+  function renderWater() {
+    var el = document.getElementById("water"), s = src.status.data, w = s && s.wscr;
+    var html = "<h2>Water supply</h2>";
+    if (!w) { el.innerHTML = html + '<p class="small">Met water supply report not loaded yet</p>'; return; }
+    var dim = stale(src.status.t, C.statusStale);
+    if (w.oroville_maf != null) { html += bar("Oroville", w.oroville_maf / CAP.oroville * 100, w.oroville_maf + " MAF"); }
+    if (w.swp_san_luis_taf != null) { html += bar("SWP San Luis", w.swp_san_luis_taf / 1000 / CAP.swp * 100, Math.round(w.swp_san_luis_taf) + " TAF"); }
+    if (w.powell_maf != null) { html += bar("Powell", w.powell_maf / CAP.powell * 100, w.powell_ft ? Math.round(w.powell_ft).toLocaleString("en-US") + " ft" : w.powell_maf + " MAF"); }
+    if (w.mead_maf != null) { html += bar("Mead", w.mead_maf / CAP.mead * 100, w.mead_ft ? Math.round(w.mead_ft).toLocaleString("en-US") + " ft" : w.mead_maf + " MAF"); }
+    function cell(l, v, u) { return v == null ? "" : '<div><span>' + l + "</span><b>" + v + u + "</b></div>"; }
+    html += '<div class="wgrid">' + cell("N. Sierra rain", w.sierra_rain_in, " in") + cell("N. Sierra snow", w.sierra_swe_in, " in") +
+      cell("Upper CO rain", w.uc_rain_in, " in") + cell("Upper CO snow", w.uc_swe_in, " in") + "</div>";
+    html += '<div class="small">' + (w.powell_inflow_pct != null ? "Powell inflow forecast " + w.powell_inflow_pct + "% \u00B7 " : "") + "Met report as of " + esc(w.as_of || "?") + (dim ? " \u00B7 old" : "") + "</div>";
+    el.innerHTML = html; el.className = "panel" + (dim ? " dim" : "");
+  }
+  function skyPanel() {
+    var ms = now(), so = solsticeInfo(ms), f = moonPhase(ms);
+    var html = "<h2>Sky extras</h2>";
+    html += '<div class="row"><span>Moon</span><b>' + moonName(f) + " (" + Math.round((1 - Math.cos(f * 2 * Math.PI)) / 2 * 100) + "%)</b></div>";
+    var dlNow = daylightMinutes(ms, HOME);
+    html += '<div class="row"><span>Daylight today</span><b>' + Math.floor(dlNow / 60) + "h " + (dlNow % 60) + "m</b></div>";
+    var solLocal = new Date(so.solMs), sy = solLocal.getUTCFullYear();
+    var dlSol = daylightMinutes(so.solMs, HOME);
+    if (so.days > 0 && so.days < 180) {
+      var diff = dlNow - dlSol;
+      html += '<div class="row"><span>December solstice</span><b>in ' + so.days + " days</b></div>";
+      html += '<div class="small">' + (diff > 0 ? diff + " min of daylight still to lose" : "") + "</div>";
+    } else {
+      var dlPrev = daylightMinutes(so.prevMs, HOME);
+      html += '<div class="row"><span>Since solstice</span><b>' + so.sinceDays + " days</b></div>";
+      html += '<div class="small">+' + Math.max(0, dlNow - dlPrev) + " min of daylight gained</div>";
+    }
+    return { html: html, dim: false };
+  }
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+  function renderSlot(advance) {
+    var el = document.getElementById("slot"), panels = [], fns = [launchPanel, skyPanel];
+    for (var i = 0; i < fns.length; i++) { var p = fns[i](); if (p) { panels.push(p); } }
+    if (advance) { slotIndex++; }
+    if (!panels.length) { el.innerHTML = ""; return; }
+    var pick = panels[slotIndex % panels.length];
+    el.innerHTML = pick.html; el.className = "panel" + (pick.dim ? " dim" : "");
+  }
+
+  /* ---------- demo data ---------- */
+  function buildDemo() {
+    var base = fixedNow !== null ? fixedNow : Date.UTC(2026, 11, 9, 14, 0);
+    var t = now();
+    function series(n, f) { var a = []; for (var i = 0; i < n; i++) { a.push(f(i)); } return a; }
+    function mkWeather(cur, lows, highs, rain) {
+      return { t: t, data: { current: cur,
+        hourly: { soil_temperature_6cm: series(336, function () { return 54; }), wind_gusts_10m: series(336, function () { return 12; }) },
+        daily: { temperature_2m_min: lows, temperature_2m_max: highs, precipitation_sum: rain,
+          et0_fao_evapotranspiration: series(14, function () { return 0.05; }), wind_gusts_10m_max: series(14, function () { return 15; }) } } };
+    }
+    var homeLows = series(14, function (i) { return i === 7 ? 31 : 44; });
+    src.weather[0] = mkWeather({ temperature_2m: 52, weather_code: 0, cloud_cover: 5, wind_speed_10m: 6, wind_gusts_10m: 38, is_day: 1 }, homeLows, series(14, function () { return 68; }), series(14, function () { return 0; }));
+    src.weather[1] = mkWeather({ temperature_2m: 24, weather_code: 73, cloud_cover: 95, wind_speed_10m: 14, wind_gusts_10m: 22, is_day: 1 }, series(14, function () { return 18; }), series(14, function () { return 30; }), series(14, function () { return 0.1; }));
+    src.alerts = { t: t, data: { nws: [{ properties: { event: "Red Flag Warning" } }], aqi: 62 } };
+    src.launch = { t: t, data: { t: t, list: [
+      { name: "Falcon 9 Block 5 | Starlink Group 11-9", net: new Date(base + 6 * HOUR).toISOString(), pad: "SLC-4E", loc: "Vandenberg SFB, CA, USA", status: "Go" },
+      { name: "Falcon 9 Block 5 | Transporter-15", net: new Date(base + 2 * 86400000).toISOString(), pad: "SLC-40", loc: "Cape Canaveral SFS, FL, USA", status: "TBC" } ] } };
+    src.status = { t: t, data: { generated: new Date(t).toISOString(), wscr: {
+      as_of: "2026-12-08", sierra_rain_in: 10.1, uc_rain_in: 9.6, sierra_swe_in: 4.5, uc_swe_in: 3.7,
+      oroville_maf: 1.48, powell_maf: 6.56, mead_maf: 7.08, swp_san_luis_taf: 967, san_luis_total_maf: 1.5,
+      powell_ft: 3541.75, mead_ft: 1041.51, powell_inflow_pct: 119 } } };
+  }
+
+  /* ---------- city picker for the second card ---------- */
+  var searchTimer = null;
+  function openPicker() { var pk = document.getElementById("picker"); pk.style.display = "block"; var q = document.getElementById("q"); q.value = ""; document.getElementById("results").innerHTML = '<div class="small">Type a city name</div>'; try { q.focus(); } catch (e) {} }
+  function closePicker() { document.getElementById("picker").style.display = "none"; }
+  function search(text) {
+    var out = document.getElementById("results");
+    if (text.length < 2) { return; }
+    getJson("https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&name=" + encodeURIComponent(text), function (err, d) {
+      if (err || !d) { out.innerHTML = '<div class="small">Search failed. Try again.</div>'; return; }
+      var r = d.results || [], html = "";
+      if (!r.length) { out.innerHTML = '<div class="small">No matches</div>'; return; }
+      for (var i = 0; i < r.length; i++) {
+        if (!r[i].timezone) { continue; }
+        html += '<a href="#" data-i="' + i + '">' + esc(r[i].name) + (r[i].admin1 ? ", " + esc(r[i].admin1) : "") + (r[i].country ? " \u00B7 " + esc(r[i].country) : "") + "</a>";
+      }
+      out.innerHTML = html;
+      out.onclick = function (ev) {
+        var a = ev.target; ev.preventDefault();
+        while (a && a !== out && !a.getAttribute("data-i")) { a = a.parentNode; }
+        if (!a || a === out) { return; }
+        var c = r[+a.getAttribute("data-i")];
+        places = [HOME, { name: c.name, lat: Math.round(c.latitude * 100) / 100, lon: Math.round(c.longitude * 100) / 100, tz: c.timezone }];
+        store("places", places);
+        src.weather[1] = null; due.weather = 0; closePicker(); tick();
+      };
+    });
+  }
+
+  /* ---------- rendering, timers, lifecycle ---------- */
+  function renderAll() { try { renderCards(); renderAge(); renderGarden(); renderWater(); renderFire(); renderSlot(false); } catch (e) { if (window.console) { console.warn("render", e); } } }
+
+  function setHeight() { document.documentElement.style.setProperty("--vh", window.innerHeight + "px"); }
+
+  function maybeDailyReload() {
+    if (DEMO) { return; }
+    var z = zoneParts(Date.now(), HOME.tz);
+    var key = z.y + "-" + z.mo + "-" + z.d;
+    if (z.h === C.reloadHour && z.mi >= C.reloadMinute && store("reloaded") !== key) {
+      store("reloaded", key);
+      try {
+        fetch("index.html?ts=" + Date.now(), { cache: "no-store" }).then(function (r) { if (r.ok) { location.reload(); } }, function () {});
+      } catch (e) {}
+    }
+  }
+
+  function tick() { refreshDue(); renderAll(); maybeDailyReload(); }
+  function onVisible() { if (!document.hidden) { due.weather = due.alerts = due.launch = due.status = 0; tick(); } for (var i = 0; i < cards.length; i++) { cards[i].el.className = cards[i].el.className.replace(" paused", "") + (document.hidden ? " paused" : ""); } }
+
+  function init() {
+    setHeight();
+    window.addEventListener("resize", setHeight);
+    window.addEventListener("orientationchange", setHeight);
+    for (var i = 0; i < NPLACES; i++) { cards.push(buildCard(i)); }
+    renderRadio();
+    var u = document.getElementById("unit");
+    u.textContent = unitC ? "°C" : "°F";
+    u.addEventListener("click", function () { unitC = !unitC; store("unitC", unitC); u.textContent = unitC ? "°C" : "°F"; renderAll(); });
+    cards[1].city.addEventListener("click", openPicker);
+    document.getElementById("q").addEventListener("input", function (e) { clearTimeout(searchTimer); var v = e.target.value; searchTimer = setTimeout(function () { search(v); }, 350); });
+    document.getElementById("main").addEventListener("click", function (e) { if (e.target !== cards[1].city) { closePicker(); } });
+    document.getElementById("slot").addEventListener("click", function () { slotHoldUntil = Date.now() + C.slotHold; renderSlot(true); });
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pageshow", onVisible);
+    if (DEMO) { buildDemo(); }
+    fetchConfig();
+    refreshDue();
+    renderAll();
+    setInterval(tick, MIN);
+    setInterval(function () { if (Date.now() >= slotHoldUntil && !document.hidden) { renderSlot(true); } }, C.slotEvery);
+  }
+  init();
+})();
+</script>
+</body>
+</html>
