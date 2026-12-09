@@ -63,6 +63,17 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
 .gleg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 3px 0 8px; }
 .gstory { font-size: 14px; line-height: 1.35; margin-top: 6px; color: var(--ink); -webkit-flex: 0 0 auto; flex: 0 0 auto; }
 #wcap { max-width: 95%; }
+.evs { -webkit-flex: 1 1 0; flex: 1 1 0; min-height: 0; overflow: hidden; margin-top: 4px; }
+.ev { display: -webkit-flex; display: flex; font-size: 14px; line-height: 1.25; margin: 5px 0; }
+.ed { width: 54px; -webkit-flex: 0 0 auto; flex: 0 0 auto; font-family: var(--mono); color: var(--gold); }
+.ec { width: 78px; -webkit-flex: 0 0 auto; flex: 0 0 auto; color: var(--steel); }
+.et { -webkit-flex: 1 1 auto; flex: 1 1 auto; max-height: 36px; overflow: hidden; }
+.mq { display: -webkit-flex; display: flex; font-size: 15px; margin: 9px 0; }
+.mn { -webkit-flex: 1 1 auto; flex: 1 1 auto; }
+.mp { font-family: var(--mono); width: 90px; text-align: right; }
+.mq b { font-family: var(--mono); font-weight: 500; width: 82px; text-align: right; }
+.up { color: #9fe3a4; }
+.dn { color: #ff9b8a; }
 .two { display: grid; grid-template-columns: 1fr 1fr; grid-column-gap: 22px; -webkit-flex: 1 1 0; flex: 1 1 0; min-height: 0; margin-top: 6px; }
 .gt { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
 .gsmall { font-size: 13px; color: var(--muted); line-height: 1.35; margin-top: 8px; }
@@ -778,8 +789,8 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
     return html;
   }
   var waterImgKey = "";
-  var VIEWS = ["water", "grid", "gas", "fuel", "ships"];
-  var VIEW_NAMES = { water: "Water supply", grid: "Electricity", gas: "Natural gas", fuel: "Liquid fuels", ships: "Container ships" };
+  var VIEWS = ["water", "grid", "gas", "fuel", "economy", "markets"];
+  var VIEW_NAMES = { water: "Water supply", grid: "Electricity", gas: "Natural gas", fuel: "Liquid fuels", economy: "CA economy", markets: "Markets" };
   function pct1(x) { return (x > 0 ? "+" : "") + x.toFixed(1) + "%"; }
   function sgn(x, d) { return (x > 0 ? "+" : (x < 0 ? "\u2212" : "")) + Math.abs(x).toFixed(d); }
   function hbar(label, val, max, color, txt) {
@@ -825,19 +836,40 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
       '<div><div class="gt">Diesel, $/gal</div>' + col(d, "#8fb3d9", r2[0], r2[1]) + "</div></div>" +
       '<div class="gsmall">All grades $' + ga[n - 1].toFixed(2) + ". California has 12 refineries processing about 1.5 million barrels of crude a day (CEC). A machine-readable feed for refinery stocks or flaring events was not found, so this card tracks the weekly pump-price change.</div></div>";
   }
-  function renderShips() {
-    var sh = src.status.data && src.status.data.ships, REC = 60;
-    var ok = sh && sh.as_of && sh.anchor !== null && sh.anchor !== undefined;
-    var head = ok ? "At anchor " + sh.anchor + " \u00B7 at berth " + sh.berth + " \u00B7 due this week " + sh.due_week : "Port of Los Angeles ship counts not entered yet";
-    var anc = ok ? sh.anchor : 0;
-    var html = '<div class="gwrap"><div class="gh">' + head + "</div>" +
-      '<div class="gsub">' + (ok ? "Port of Los Angeles snapshot as of " + esc(sh.as_of) + " (weekdays only: no weekends or city holidays)" : "The port blocks automated requests, so counts are typed into config/ships.json") + "</div>" +
-      '<div class="gt" style="margin-top:6px">Ships at anchor vs the record: ' + REC + " vessels in September 2021 (41 at anchor, 19 drifting)</div>" +
-      '<div class="therm"><span class="tf" style="width:' + Math.max(0.8, anc / REC * 100) + '%"></span><span class="tm">record 60</span></div>' +
-      '<div class="gax"><span>0</span><span>15</span><span>30</span><span>45</span><span>60</span></div>' +
-      '<div class="gsmall">Anchor totals cover the whole San Pedro Bay complex (Los Angeles and Long Beach); berth counts are for the Port of Los Angeles. The port\u2019s forward-looking dashboard, The Signal, shows arrivals three weeks ahead. Data credit: Port of Los Angeles.</div>' +
-      '<div class="gsmall"><a href="https://www.portoflosangeles.org/business/supply-chain/ships" target="_blank" rel="noopener">Port ship counts</a> \u00B7 <a href="https://www.portoflosangeles.org/business/supply-chain/port-optimizer/the-signal" target="_blank" rel="noopener">The Signal</a></div></div>';
-    return html;
+  function dateLabel(iso) { var m = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]; return m[+iso.slice(5, 7) - 1] + " " + (+iso.slice(8, 10)); }
+  function renderEconomy() {
+    var e = src.status.data && src.status.data.economy;
+    if (!e || !e.events || !e.events.length) { return '<div class="gwrap"><div class="gh">California economic events not loaded yet</div></div>'; }
+    var rows = "";
+    for (var i = 0; i < e.events.length && i < 7; i++) {
+      rows += '<div class="ev"><span class="ed">' + dateLabel(e.events[i].date) + '</span><span class="ec">' + esc(e.events[i].cat) + '</span><span class="et">' + esc(e.events[i].text) + "</span></div>";
+    }
+    var gap = Math.round((now() - Date.parse(e.latest)) / 86400000);
+    return '<div class="gwrap"><div class="gh">California economy: Dept. of Finance chronology</div>' +
+      '<div class="gsub">Newest entry ' + dateLabel(e.latest) + " (" + gap + " days ago; the chronology runs a few weeks behind) · one entry per topic</div>" + '<div class="evs">' + rows + "</div></div>";
+  }
+  function renderMarkets() {
+    var m = src.status.data && src.status.data.markets;
+    if (!m || !m.quotes || !m.quotes.length) { return '<div class="gwrap"><div class="gh">Market data not loaded yet</div></div>'; }
+    var q = m.quotes[0], up = q.change >= 0, h = m.nqh2o_history || [], pts = [], i, lo = 1e9, hi = -1e9;
+    for (i = 0; i < h.length; i++) { pts.push(h[i].c); }
+    if (pts.length) { pts.push(q.price); }
+    for (i = 0; i < pts.length; i++) { lo = Math.min(lo, pts[i]); hi = Math.max(hi, pts[i]); }
+    var spark = "";
+    if (pts.length > 1) {
+      var W = 600, H = 150, pad = (hi - lo) * 0.15 + 0.5, a = lo - pad, b2 = hi + pad, line = [];
+      for (i = 0; i < pts.length; i++) { line.push((i / (pts.length - 1) * W).toFixed(1) + "," + ((b2 - pts[i]) / (b2 - a) * H).toFixed(1)); }
+      spark = '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" style="width:100%;height:100%;display:block"><polyline fill="none" stroke="' + (up ? "#9fe3a4" : "#ff9b8a") + '" stroke-width="3" vector-effect="non-scaling-stroke" points="' + line.join(" ") + '"/></svg>';
+    }
+    var list = "";
+    for (i = 1; i < m.quotes.length; i++) {
+      var r = m.quotes[i], u = r.pct >= 0;
+      list += '<div class="mq"><span class="mn">' + esc(r.name) + '</span><span class="mp">' + r.price.toLocaleString("en-US", { maximumFractionDigits: 2 }) + '</span><b class="' + (u ? "up" : "dn") + '">' + (u ? "+" : "−") + Math.abs(r.pct).toFixed(2) + "%</b></div>";
+    }
+    return '<div class="gwrap"><div class="gh ' + (up ? "" : "bad") + '">California Water Index (NQH2O) ' + q.price.toFixed(2) + " · " + (up ? "+" : "−") + Math.abs(q.change).toFixed(2) + " (" + (up ? "+" : "−") + Math.abs(q.pct).toFixed(2) + "%)</div>" +
+      '<div class="gsub">Nasdaq Veles water-trading price index, roughly dollars per acre-foot · ' + esc(q.asof || "") + " · quotes can be delayed</div>" +
+      '<div class="two"><div><div class="gt">NQH2O, last ' + pts.length + ' readings (' + (pts.length ? lo.toFixed(0) + "–" + hi.toFixed(0) : "") + ')</div><div style="height:150px;background:rgba(255,255,255,0.04);border-radius:8px">' + spark + "</div></div>" +
+      '<div><div class="gt">For comparison</div>' + list + "</div></div></div>";
   }
   function faceDim(v) {
     var s = src.status.data; if (!s) { return false; }
@@ -845,16 +877,17 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
     if (v === "grid") { return old(s.grid, C.gridStale); }
     if (v === "gas") { return old(s.gas, C.weeklyStale); }
     if (v === "fuel") { return old(s.fuel, C.weeklyStale); }
-    if (v === "ships") { return !!(s.ships && s.ships.as_of) && (now() - Date.parse(s.ships.as_of)) > C.shipsStale; }
+    if (v === "economy") { return !!s.economy && (now() - Date.parse(s.economy.latest)) > 75 * 86400000; }
+    if (v === "markets") { return old(s.markets, 5 * 86400000); }
     return false;
   }
   function dots() { var h = ""; for (var i = 0; i < VIEWS.length; i++) { h += (VIEWS[i] === view ? "\u25CF" : "\u25CB") + " "; } return h; }
-  var CAP_LINKS = { grid: '<a href="https://www.caiso.com/todays-outlook" target="_blank" rel="noopener">CAISO Today\'s Outlook</a>', gas: '<a href="https://ir.eia.gov/ngs/ngs.html" target="_blank" rel="noopener">EIA storage report</a>', fuel: '<a href="https://www.eia.gov/dnav/pet/pet_pri_gnd_dcus_sca_w.htm" target="_blank" rel="noopener">EIA prices</a>', ships: "" };
+  var CAP_LINKS = { grid: '<a href="https://www.caiso.com/todays-outlook" target="_blank" rel="noopener">CAISO Today\'s Outlook</a>', gas: '<a href="https://ir.eia.gov/ngs/ngs.html" target="_blank" rel="noopener">EIA storage report</a>', fuel: '<a href="https://www.eia.gov/dnav/pet/pet_pri_gnd_dcus_sca_w.htm" target="_blank" rel="noopener">EIA prices</a>', economy: '<a href="https://dof.ca.gov/forecasting/economics/publications/chronology-of-significant-economic-events/" target="_blank" rel="noopener">DOF chronology</a>', markets: '<a href="https://www.nasdaq.com/market-activity/index/nqh2o" target="_blank" rel="noopener">Nasdaq</a>' };
   function renderWater() {
     var el = document.getElementById("water"), s = src.status.data, w = s && s.wscr, asOf = (w && w.as_of) || "";
     if (view !== "water") {
       el.className = "grid" + (faceDim(view) ? " dim" : "");
-      var body = view === "grid" ? renderGrid(el) : (view === "gas" ? renderGas() : (view === "fuel" ? renderFuel() : renderShips()));
+      var body = view === "grid" ? renderGrid(el) : (view === "gas" ? renderGas() : (view === "fuel" ? renderFuel() : (view === "economy" ? renderEconomy() : renderMarkets())));
       el.innerHTML = body + '<div id="wcap">' + dots() + VIEW_NAMES[view] + " \u00B7 tap for next" + (CAP_LINKS[view] ? " \u00B7 " + CAP_LINKS[view] : "") + "</div>";
       waterImgKey = "";
       return;
@@ -937,7 +970,20 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
         series: { step: 15, solar: S, wind: Wd, clean_other: Co, nuclear: Nu, gas: Gs, imports: Im, batteries: Ba, demand: De, demand_fc: Df } },
       gas: { fetched: new Date(t).toISOString(), release: "2026-12-03", week: "2026-11-27", pacific: { bcf: 299, week_ago: 302, year_ago: 316, avg5: 281, net: -3, pct_yoy: -5.4, pct_avg5: 6.4 }, lower48: { bcf: 3834, week_ago: 3858, year_ago: 3925, avg5: 3738, net: -24, pct_yoy: -2.3, pct_avg5: 2.6 } },
       fuel: { fetched: new Date(t).toISOString(), weeks: ["11/02/26", "11/09/26", "11/16/26", "11/23/26", "11/30/26", "12/07/26"], gasoline_all: [5.862, 5.68, 5.507, 5.4, 5.307, 5.253], regular: [5.748, 5.562, 5.387, 5.274, 5.187, 5.132], diesel: [8.076, 7.897, 7.733, 7.436, 7.184, 6.942] },
-      ships: { as_of: "2026-12-08", anchor: 3, berth: 12, due_week: 9 },
+      economy: { fetched: new Date(t).toISOString(), latest: "2026-10-31", events: [
+        { date: "2026-10-31", cat: "Drought", text: "The U.S. Drought Monitor reported that about 18.4 percent of the state is in a moderate drought." },
+        { date: "2026-10-31", cat: "Wildfire", text: "According to CalFIRE, year-to-date, 339,451 acres have burned in California from 6,324 fire incidents." },
+        { date: "2026-10-28", cat: "Fed", text: "The FOMC held the target range for the federal funds rate steady at 3.75 percent to 4.00 percent." },
+        { date: "2026-10-27", cat: "Housing", text: "There were 119,100 housing units permitted in California during September 2026, up 5.6 percent from August." },
+        { date: "2026-10-19", cat: "Housing", text: "The California median home sale price for existing single-family homes decreased to $899,720 in September 2026." },
+        { date: "2026-10-16", cat: "CA jobs", text: "California\u2019s official unemployment rate remained at 5.1 percent in September 2026." },
+        { date: "2026-10-14", cat: "Inflation", text: "U.S. year-over-year headline inflation increased to 3.7 percent in September 2026." } ] },
+      markets: { fetched: new Date(t).toISOString(), quotes: [
+        { sym: "NQH2O", name: "California Water Index", price: 492.46, change: 5.49, pct: 1.13, asof: "Dec 9, 2026" },
+        { sym: "COMP", name: "Nasdaq Composite", price: 24063.38, change: 37.27, pct: 0.16 }, { sym: "SPY", name: "S&P 500 (SPY ETF)", price: 726.19, change: 1.55, pct: 0.21 },
+        { sym: "AWK", name: "American Water Works", price: 130.44, change: -26.75, pct: -17.02 }, { sym: "CWT", name: "California Water Service", price: 50.72, change: -0.02, pct: -0.04 },
+        { sym: "AWR", name: "American States Water", price: 90.59, change: -0.07, pct: -0.08 } ],
+        nqh2o_history: [{ c: 522.4 }, { c: 515 }, { c: 509 }, { c: 503 }, { c: 497 }, { c: 491 }, { c: 488 }, { c: 486.97 }, { c: 486.97 }, { c: 486.97 }] },
       wscr: {
       as_of: "2026-12-08", sierra_rain_in: 10.1, uc_rain_in: 9.6, sierra_swe_in: 4.5, uc_swe_in: 3.7,
       oroville_maf: 1.48, powell_maf: 6.56, mead_maf: 7.08, swp_san_luis_taf: 967, san_luis_total_maf: 1.5,

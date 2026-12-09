@@ -1,7 +1,0 @@
-{
-  "_note": "The Port of Los Angeles blocks automated requests, so ship counts are entered by hand from https://www.portoflosangeles.org/business/supply-chain/ships . Fill in as_of (YYYY-MM-DD) and the counts, then push. The card stays empty until as_of is set.",
-  "as_of": null,
-  "anchor": null,
-  "berth": null,
-  "due_week": null
-}
