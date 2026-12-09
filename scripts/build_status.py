@@ -7,6 +7,8 @@ import argparse, json, datetime, os, re, subprocess, urllib.request
 CAISO = "https://www.caiso.com/outlook/current/"
 EIA_GAS = "https://ir.eia.gov/ngs/wngsr.json"
 EIA_CA_FUEL = "https://www.eia.gov/dnav/pet/pet_pri_gnd_dcus_sca_w.htm"
+DOF_URL = "https://dof.ca.gov/media/docs/forecasting/Economics/publications/chronology-of-significant-economic-events/data.json"
+NASDAQ = "https://api.nasdaq.com/api/quote/"
 REPORT_URL = "https://www.bewaterwise.com/water_supply_conditions/water_supply_conditions.pdf"
 
 def load_previous(site_url):
@@ -166,6 +168,89 @@ def fetch_fuel():
         raise ValueError("fuel weeks missing")
     return out
 
+CATS = [
+    ("CA jobs", r"California.s official unemployment rate"),
+    ("US jobs", r"U\.S\. (official )?unemployment rate|nonfarm jobs"),
+    ("Inflation", r"year-over-year (headline )?inflation|headline inflation"),
+    ("Fed", r"Federal Open Market Committee|FOMC"),
+    ("Housing", r"median home sale price|housing units"),
+    ("Markets", r"S&P 500 closed"),
+    ("Drought", r"Drought Monitor"),
+    ("Wildfire", r"CalFIRE"),
+    ("Energy", r"electricity|gasoline|oil price|natural gas"),
+    ("Trade", r"tariff"),
+]
+
+def _plain(s):
+    import html as _h
+    s = _h.unescape(re.sub(r"<[^>]+>", " ", s))
+    return re.sub(r"\s+", " ", s).strip()
+
+def fetch_dof(cache):
+    """Newest entries of the CA Department of Finance Chronology of Significant Economic Events, one per topic."""
+    os.makedirs(cache, exist_ok=True)
+    cp = os.path.join(cache, "dof_events.json")
+    try:
+        if os.path.exists(cp) and (datetime.datetime.now().timestamp() - os.path.getmtime(cp)) < 12 * 3600:
+            with open(cp) as f:
+                return json.load(f)
+    except Exception:
+        pass
+    rows = json.loads(_get(DOF_URL).lstrip("\ufeff"))
+    rows = [r for r in rows if re.match(r"\d{8}", str(r.get("MonthDay", "")))]
+    rows.sort(key=lambda r: r["MonthDay"][:8], reverse=True)
+    seen, events = set(), []
+    for r in rows[:120]:
+        text = _plain(r["Event"])
+        cat = "Other"
+        for name, pat in CATS:
+            if re.search(pat, text, re.I):
+                cat = name
+                break
+        if cat in seen and cat != "Other":
+            continue
+        seen.add(cat)
+        first = re.split(r"(?<=[a-z0-9\)])\.\s+(?=[A-Z])", text)[0]
+        if len(first) > 190:
+            first = first[:187].rsplit(" ", 1)[0] + "..."
+        d = r["MonthDay"][:8]
+        events.append({"date": d[:4] + "-" + d[4:6] + "-" + d[6:], "cat": cat, "text": first})
+        if len(events) >= 7:
+            break
+    if not events:
+        raise ValueError("no DOF events")
+    out = {"latest": events[0]["date"], "events": events}
+    with open(cp, "w") as f:
+        json.dump(out, f)
+    return out
+
+def _price(x):
+    return float(str(x).replace("$", "").replace(",", "").replace("%", "").replace("+", "").strip())
+
+def fetch_markets():
+    """Delayed quotes from Nasdaq's public quote API: California Water Index plus a few comparators."""
+    items = [("NQH2O", "index", "California Water Index"), ("COMP", "index", "Nasdaq Composite"), ("SPY", "etf", "S&P 500 (SPY ETF)"),
+             ("AWK", "stocks", "American Water Works"), ("CWT", "stocks", "California Water Service"), ("AWR", "stocks", "American States Water")]
+    quotes = []
+    for sym, cls, name in items:
+        try:
+            d = json.loads(_get(NASDAQ + sym + "/info?assetclass=" + cls))["data"]["primaryData"]
+            quotes.append({"sym": sym, "name": name, "price": _price(d["lastSalePrice"]), "change": _price(d["netChange"]), "pct": _price(d["percentageChange"]),
+                           "asof": d.get("lastTradeTimestamp"), "realtime": bool(d.get("isRealTime"))})
+        except Exception as e:
+            print("quote failed", sym, e)
+    if not quotes or quotes[0]["sym"] != "NQH2O":
+        raise ValueError("no NQH2O quote")
+    hist = []
+    try:
+        frm = (datetime.date.today() - datetime.timedelta(days=45)).isoformat()
+        d = json.loads(_get(NASDAQ + "NQH2O/historical?assetclass=index&limit=60&fromdate=%s&todate=%s" % (frm, datetime.date.today().isoformat())))
+        rows = d["data"]["tradesTable"]["rows"]
+        hist = [{"d": r["date"], "c": _price(r["close"])} for r in reversed(rows)]
+    except Exception as e:
+        print("NQH2O history failed:", e)
+    return {"quotes": quotes, "nqh2o_history": hist}
+
 def copy_image(cache, out):
     src = os.path.join(cache, "water_supply.png")
     if os.path.exists(src):
@@ -211,20 +296,13 @@ def main():
         print("grid failed, carrying forward:", e)
         if prev.get("grid"):
             out["grid"] = prev["grid"]
-    for key, fn, src in (("gas", fetch_gas, EIA_GAS), ("fuel", fetch_fuel, EIA_CA_FUEL)):
+    for key, fn, src in (("gas", fetch_gas, EIA_GAS), ("fuel", fetch_fuel, EIA_CA_FUEL), ("economy", lambda: fetch_dof(a.cache), DOF_URL), ("markets", fetch_markets, NASDAQ)):
         try:
             out[key] = {"fetched": now, "source": src, **fn()}
         except Exception as e:
             print(key, "failed, carrying forward:", e)
             if prev.get(key):
                 out[key] = prev[key]
-    try:
-        with open("config/ships.json") as f:
-            sh = json.load(f)
-        if sh.get("as_of"):
-            out["ships"] = sh
-    except Exception as e:
-        print("ships.json skipped:", e)
     for key in ("agendas", "iss"):
         if key in prev:
             out[key] = prev[key]
