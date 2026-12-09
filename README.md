@@ -21,7 +21,7 @@ A single-file wall display for an old iPad: sky, weather and countdowns for thre
 - Water supply panel: the deploy job downloads Met's one-page Water Supply Conditions Report PDF each hour, parses it with `pdftotext`, and publishes the numbers in `status.json`. If a download fails, the last good numbers are kept and the panel dims after 36 hours. `config/water_seed.json` holds the December 8, 2026 snapshot as a first-deploy fallback.
 - Demo mode: `?demo=1&now=2026-12-09T20:00:00Z` shows sample data for every panel.
 
-- The big panel cycles every 42 seconds through water supply, electricity (CAISO), natural gas (EIA weekly storage), liquid fuels (EIA California pump prices), the California economy (Department of Finance chronology of significant economic events) and markets (California Water Index NQH2O plus comparators from Nasdaq). Tap it to jump to the next face.
+- The big panel cycles every 42 seconds through water supply, electricity (CAISO), natural gas (EIA weekly storage), liquid fuels (EIA California pump prices), the California economy (Department of Finance chronology of significant economic events) and markets (California Water Index NQH2O plus comparators from Nasdaq) and local news (RSS headlines for La Crescenta, Pasadena and Los Angeles). Tap it to jump to the next face.
 
 ## Checks
 

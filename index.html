@@ -63,6 +63,12 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
 .gleg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 3px 0 8px; }
 .gstory { font-size: 14px; line-height: 1.35; margin-top: 6px; color: var(--ink); -webkit-flex: 0 0 auto; flex: 0 0 auto; }
 #wcap { max-width: 95%; }
+.three { display: grid; grid-template-columns: 1.15fr 1fr 1fr; grid-column-gap: 18px; -webkit-flex: 1 1 0; flex: 1 1 0; min-height: 0; margin-top: 6px; overflow: hidden; }
+.ncol { min-width: 0; overflow: hidden; }
+.nh { color: var(--gold); font-size: 14px; }
+.nw { display: block; text-decoration: none; color: var(--ink); margin: 0 0 9px; }
+.nt { display: block; font-size: 14px; line-height: 1.25; max-height: 54px; overflow: hidden; }
+.ns { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
 .evs { -webkit-flex: 1 1 0; flex: 1 1 0; min-height: 0; overflow: hidden; margin-top: 4px; }
 .ev { display: -webkit-flex; display: flex; font-size: 14px; line-height: 1.25; margin: 5px 0; }
 .ed { width: 54px; -webkit-flex: 0 0 auto; flex: 0 0 auto; font-family: var(--mono); color: var(--gold); }
@@ -789,8 +795,8 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
     return html;
   }
   var waterImgKey = "";
-  var VIEWS = ["water", "grid", "gas", "fuel", "economy", "markets"];
-  var VIEW_NAMES = { water: "Water supply", grid: "Electricity", gas: "Natural gas", fuel: "Liquid fuels", economy: "CA economy", markets: "Markets" };
+  var VIEWS = ["water", "grid", "gas", "fuel", "economy", "markets", "news"];
+  var VIEW_NAMES = { water: "Water supply", grid: "Electricity", gas: "Natural gas", fuel: "Liquid fuels", economy: "CA economy", markets: "Markets", news: "Local news" };
   function pct1(x) { return (x > 0 ? "+" : "") + x.toFixed(1) + "%"; }
   function sgn(x, d) { return (x > 0 ? "+" : (x < 0 ? "\u2212" : "")) + Math.abs(x).toFixed(d); }
   function hbar(label, val, max, color, txt) {
@@ -871,6 +877,22 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
       '<div class="two"><div><div class="gt">NQH2O, last ' + pts.length + ' readings (' + (pts.length ? lo.toFixed(0) + "–" + hi.toFixed(0) : "") + ')</div><div style="height:150px;background:rgba(255,255,255,0.04);border-radius:8px">' + spark + "</div></div>" +
       '<div><div class="gt">For comparison</div>' + list + "</div></div></div>";
   }
+  function safeUrl(u) { return /^https?:\/\//.test(u || "") ? String(u).replace(/"/g, "%22") : "#"; }
+  function renderNews() {
+    var n = src.status.data && src.status.data.news;
+    if (!n || !n.groups) { return '<div class="gwrap"><div class="gh">Local news not loaded yet</div></div>'; }
+    var cols = [["crescenta", "La Crescenta & the valley", 5], ["pasadena", "Pasadena", 4], ["la", "Los Angeles", 4]], html = "";
+    for (var c = 0; c < cols.length; c++) {
+      var items = n.groups[cols[c][0]] || [], h = "";
+      for (var i = 0; i < items.length && i < cols[c][2]; i++) {
+        var ageH = Math.max(0, Math.round((now() - Date.parse(items[i].t)) / HOUR));
+        h += '<a class="nw" href="' + safeUrl(items[i].url) + '" target="_blank" rel="noopener"><span class="nt">' + esc(items[i].title) + '</span><span class="ns">' + esc(items[i].src) + (items[i].src ? " · " : "") + (ageH < 48 ? ageH + "h" : Math.round(ageH / 24) + "d") + "</span></a>";
+      }
+      html += '<div class="ncol"><div class="gt nh">' + cols[c][1] + "</div>" + (h || '<div class="gsmall">no recent headlines</div>') + "</div>";
+    }
+    return '<div class="gwrap"><div class="gh">Local news: La Crescenta, Pasadena and Los Angeles</div>' +
+      '<div class="gsub">Headlines from local outlets (links open the story) · updated with each deploy</div><div class="three">' + html + "</div></div>";
+  }
   function faceDim(v) {
     var s = src.status.data; if (!s) { return false; }
     function old(o, lim) { return !!o && (now() - Date.parse(o.fetched || s.generated)) > lim; }
@@ -879,15 +901,16 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
     if (v === "fuel") { return old(s.fuel, C.weeklyStale); }
     if (v === "economy") { return !!s.economy && (now() - Date.parse(s.economy.latest)) > 75 * 86400000; }
     if (v === "markets") { return old(s.markets, 5 * 86400000); }
+    if (v === "news") { return old(s.news, 12 * HOUR); }
     return false;
   }
   function dots() { var h = ""; for (var i = 0; i < VIEWS.length; i++) { h += (VIEWS[i] === view ? "\u25CF" : "\u25CB") + " "; } return h; }
-  var CAP_LINKS = { grid: '<a href="https://www.caiso.com/todays-outlook" target="_blank" rel="noopener">CAISO Today\'s Outlook</a>', gas: '<a href="https://ir.eia.gov/ngs/ngs.html" target="_blank" rel="noopener">EIA storage report</a>', fuel: '<a href="https://www.eia.gov/dnav/pet/pet_pri_gnd_dcus_sca_w.htm" target="_blank" rel="noopener">EIA prices</a>', economy: '<a href="https://dof.ca.gov/forecasting/economics/publications/chronology-of-significant-economic-events/" target="_blank" rel="noopener">DOF chronology</a>', markets: '<a href="https://www.nasdaq.com/market-activity/index/nqh2o" target="_blank" rel="noopener">Nasdaq</a>' };
+  var CAP_LINKS = { grid: '<a href="https://www.caiso.com/todays-outlook" target="_blank" rel="noopener">CAISO Today\'s Outlook</a>', gas: '<a href="https://ir.eia.gov/ngs/ngs.html" target="_blank" rel="noopener">EIA storage report</a>', fuel: '<a href="https://www.eia.gov/dnav/pet/pet_pri_gnd_dcus_sca_w.htm" target="_blank" rel="noopener">EIA prices</a>', economy: '<a href="https://dof.ca.gov/forecasting/economics/publications/chronology-of-significant-economic-events/" target="_blank" rel="noopener">DOF chronology</a>', markets: '<a href="https://www.nasdaq.com/market-activity/index/nqh2o" target="_blank" rel="noopener">Nasdaq</a>', news: '<a href="https://cvweekly.com/" target="_blank" rel="noopener">CV Weekly</a>' };
   function renderWater() {
     var el = document.getElementById("water"), s = src.status.data, w = s && s.wscr, asOf = (w && w.as_of) || "";
     if (view !== "water") {
       el.className = "grid" + (faceDim(view) ? " dim" : "");
-      var body = view === "grid" ? renderGrid(el) : (view === "gas" ? renderGas() : (view === "fuel" ? renderFuel() : (view === "economy" ? renderEconomy() : renderMarkets())));
+      var body = view === "grid" ? renderGrid(el) : (view === "gas" ? renderGas() : (view === "fuel" ? renderFuel() : (view === "economy" ? renderEconomy() : (view === "markets" ? renderMarkets() : renderNews()))));
       el.innerHTML = body + '<div id="wcap">' + dots() + VIEW_NAMES[view] + " \u00B7 tap for next" + (CAP_LINKS[view] ? " \u00B7 " + CAP_LINKS[view] : "") + "</div>";
       waterImgKey = "";
       return;
@@ -978,6 +1001,10 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
         { date: "2026-10-19", cat: "Housing", text: "The California median home sale price for existing single-family homes decreased to $899,720 in September 2026." },
         { date: "2026-10-16", cat: "CA jobs", text: "California\u2019s official unemployment rate remained at 5.1 percent in September 2026." },
         { date: "2026-10-14", cat: "Inflation", text: "U.S. year-over-year headline inflation increased to 3.7 percent in September 2026." } ] },
+      news: { fetched: new Date(t).toISOString(), groups: {
+        crescenta: [{ t: new Date(t - 3 * HOUR).toISOString(), title: "Crescenta Valley fire safe council plans foothill brush clearance push", url: "https://cvweekly.com/", src: "CV Weekly" }, { t: new Date(t - 20 * HOUR).toISOString(), title: "Montrose Shopping Park holiday events this weekend", url: "https://cvweekly.com/", src: "CV Weekly" }, { t: new Date(t - 30 * HOUR).toISOString(), title: "La Canada Flintridge council weighs hillside safety rules", url: "https://cvweekly.com/", src: "Google News" }],
+        pasadena: [{ t: new Date(t - 2 * HOUR).toISOString(), title: "Pasadena council approves new housing near Gold Line", url: "https://www.pasadenanow.com/", src: "Pasadena Now" }, { t: new Date(t - 9 * HOUR).toISOString(), title: "Rose Bowl parking changes announced for New Year's Day", url: "https://www.pasadenanow.com/", src: "Pasadena Star-News" }],
+        la: [{ t: new Date(t - 1 * HOUR).toISOString(), title: "Rain returns to Southern California this weekend, forecasters say", url: "https://www.latimes.com/", src: "LA Times" }, { t: new Date(t - 6 * HOUR).toISOString(), title: "LA Metro board votes on bus lane expansion", url: "https://laist.com/", src: "LAist" }] } },
       markets: { fetched: new Date(t).toISOString(), quotes: [
         { sym: "NQH2O", name: "California Water Index", price: 492.46, change: 5.49, pct: 1.13, asof: "Dec 9, 2026" },
         { sym: "COMP", name: "Nasdaq Composite", price: 24063.38, change: 37.27, pct: 0.16 }, { sym: "SPY", name: "S&P 500 (SPY ETF)", price: 726.19, change: 1.55, pct: 0.21 },
