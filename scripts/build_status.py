@@ -3,6 +3,8 @@
 Currently: the Met Water Supply Conditions Report (parsed from its PDF), generated timestamp, manual values from config/manual.json, and carry-forward
 of the last deployed status.json. Reservoir, snowpack and ISS sources are not yet built."""
 import argparse, json, datetime, os, re, subprocess, urllib.request
+import email.utils
+import xml.etree.ElementTree as ET
 
 CAISO = "https://www.caiso.com/outlook/current/"
 EIA_GAS = "https://ir.eia.gov/ngs/wngsr.json"
@@ -251,6 +253,70 @@ def fetch_markets():
         print("NQH2O history failed:", e)
     return {"quotes": quotes, "nqh2o_history": hist}
 
+GN = "https://news.google.com/rss/search?hl=en-US&gl=US&ceid=US:en&q="
+NEWS_FEEDS = [
+    # (group, outlet label, url). Every feed is optional; the card shows whatever responds.
+    ("crescenta", "CV Weekly", "https://cvweekly.com/feed/"),
+    ("crescenta", None, GN + "%22La+Crescenta%22+OR+%22Crescenta+Valley%22+OR+%22La+Ca%C3%B1ada+Flintridge%22+when%3A14d"),
+    ("pasadena", "Pasadena Now", "https://www.pasadenanow.com/feed"),
+    ("pasadena", "Pasadena Star-News", "https://www.pasadenastarnews.com/feed/"),
+    ("pasadena", None, GN + "Pasadena+when%3A7d"),
+    ("la", "LAist", "https://laist.com/index.rss"),
+    ("la", "LA Times", "https://www.latimes.com/local/rss2.0.xml"),
+    ("la", None, GN + "%22Los+Angeles%22+local+news+when%3A2d"),
+]
+
+def parse_rss(xml_text, outlet):
+    root = ET.fromstring(xml_text)
+    out = []
+    for it in root.iter("item"):
+        title = _plain((it.findtext("title") or "")).strip()
+        link = (it.findtext("link") or "").strip()
+        when = it.findtext("pubDate") or it.findtext("{http://purl.org/dc/elements/1.1/}date") or ""
+        try:
+            ts = email.utils.parsedate_to_datetime(when)
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=datetime.timezone.utc)
+        except Exception:
+            continue
+        source = outlet
+        if source is None:
+            # Google News appends " - Outlet" to titles and carries the outlet in <source>
+            source = (it.findtext("source") or "").strip() or None
+            if source and title.endswith(" - " + source):
+                title = title[: -len(source) - 3]
+            elif " - " in title:
+                title, source = title.rsplit(" - ", 1)
+        if not title or not link.startswith(("http://", "https://")):
+            continue
+        out.append({"t": ts.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "title": title[:170], "url": link, "src": source or ""})
+    return out
+
+def fetch_news(feeds=None, getter=None):
+    feeds, getter = feeds or NEWS_FEEDS, getter or _get
+    groups, ok, bad = {"crescenta": [], "pasadena": [], "la": []}, [], []
+    cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=14)
+    for group, outlet, url in feeds:
+        try:
+            items = parse_rss(getter(url), outlet)
+            groups[group].extend(i for i in items if datetime.datetime.strptime(i["t"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc) > cutoff)
+            ok.append(url)
+        except Exception as e:
+            bad.append(url)
+            print("news feed failed:", url, e)
+    for g in groups:
+        seen, uniq = set(), []
+        for i in sorted(groups[g], key=lambda x: x["t"], reverse=True):
+            k = re.sub(r"\W+", "", i["title"].lower())[:50]
+            if k in seen:
+                continue
+            seen.add(k)
+            uniq.append(i)
+        groups[g] = uniq[:6]
+    if not any(groups.values()):
+        raise ValueError("no news items from any feed")
+    return {"groups": groups, "feeds_ok": len(ok), "feeds_failed": len(bad), "failed": bad}
+
 def copy_image(cache, out):
     src = os.path.join(cache, "water_supply.png")
     if os.path.exists(src):
@@ -296,7 +362,7 @@ def main():
         print("grid failed, carrying forward:", e)
         if prev.get("grid"):
             out["grid"] = prev["grid"]
-    for key, fn, src in (("gas", fetch_gas, EIA_GAS), ("fuel", fetch_fuel, EIA_CA_FUEL), ("economy", lambda: fetch_dof(a.cache), DOF_URL), ("markets", fetch_markets, NASDAQ)):
+    for key, fn, src in (("gas", fetch_gas, EIA_GAS), ("fuel", fetch_fuel, EIA_CA_FUEL), ("economy", lambda: fetch_dof(a.cache), DOF_URL), ("markets", fetch_markets, NASDAQ), ("news", fetch_news, "rss")):
         try:
             out[key] = {"fetched": now, "source": src, **fn()}
         except Exception as e:

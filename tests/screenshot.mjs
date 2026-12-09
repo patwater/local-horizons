@@ -21,7 +21,7 @@ for (const [name, type] of [["chromium", chromium], ["webkit", webkit]]) {
     await page.waitForTimeout(1200);
     await page.screenshot({ path: `tests/shots/${name}-${label}.png` });
     if (name === "chromium" && label === "home") {
-      for (const v of ["grid", "gas", "fuel", "economy", "markets"]) {
+      for (const v of ["grid", "gas", "fuel", "economy", "markets", "news"]) {
         await page.click("#water", { position: { x: 200, y: 150 } });
         await page.waitForTimeout(250);
         await page.screenshot({ path: `tests/shots/view-${v}.png` });
