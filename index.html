@@ -51,15 +51,28 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
 #wcap { position: absolute; right: 8px; bottom: 4px; font-size: 11px; color: #456; background: rgba(255,255,255,0.85); padding: 1px 6px; border-radius: 6px; }
 #wcap a { color: #246; }
 #water.dim { opacity: 0.5; }
+#water { cursor: pointer; }
+#water.grid { background: #0d1424; color: var(--ink); }
+.gwrap { position: absolute; top: 0; right: 0; bottom: 0; left: 0; padding: 10px 16px 18px; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+.gh { font-family: var(--mono); font-size: 24px; font-weight: 500; color: #9fe3a4; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
+.gh.bad { color: #ffd400; }
+.gsub { font-size: 14px; color: var(--muted); margin: 2px 0 6px; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
+.gchart { -webkit-flex: 1 1 0; flex: 1 1 0; min-height: 0; border-radius: 8px; background: rgba(255,255,255,0.04); overflow: hidden; }
+.gax { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; font-size: 11px; color: var(--muted); -webkit-flex: 0 0 auto; flex: 0 0 auto; }
+.gleg { font-size: 12px; color: var(--muted); margin-top: 4px; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
+.gleg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 3px 0 8px; }
+.gstory { font-size: 14px; line-height: 1.35; margin-top: 6px; color: var(--ink); -webkit-flex: 0 0 auto; flex: 0 0 auto; }
+#water.grid #wcap { background: rgba(0,0,0,0.5); color: var(--muted); }
+#water.grid #wcap a { color: var(--steel); }
 #lower { -webkit-flex: 0 0 auto; flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; grid-gap: 8px; margin-top: 8px; }
-#lower .panel { padding: 6px 12px; min-height: 52px; max-height: 64px; }
+#lower .panel { padding: 5px 12px; min-height: 52px; max-height: 80px; }
 #lower h2 { display: inline; font-size: 18px; margin: 0 8px 0 0; }
 #lower p { display: inline; font-size: 15px; margin: 0 10px 0 0; }
 #lower .row { display: inline-block; font-size: 15px; margin: 0 14px 0 0; }
 #lower .row b { margin-left: 6px; }
 #lower .small { display: inline; font-size: 12px; margin-right: 8px; }
-#slot { white-space: nowrap; text-overflow: ellipsis; }
-#slot .small:not(.warn) { display: none; }
+#slot .small:not(.warn):not(.keep) { display: none; }
+#slot .keep { color: #ffd37a; }
 .card { position: relative; overflow: hidden; border-radius: 14px; min-height: 0; min-width: 0; }
 .sky { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
 .stars { position: absolute; top: 0; right: 0; bottom: 0; left: 0; opacity: 0; }
@@ -102,6 +115,7 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
 .row { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; font-size: 18px; margin: 4px 0; }
 .row b { font-family: var(--mono); font-weight: 500; }
 .dim { opacity: 0.45; }
+.panel h2.jf { color: #ffd37a; }
 .wrow { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; font-size: 15px; margin: 3px 0; }
 .wl { width: 104px; white-space: nowrap; font-size: 14px; }
 .wbar { -webkit-flex: 1 1 auto; flex: 1 1 auto; height: 10px; background: rgba(255,255,255,0.15); border-radius: 5px; margin: 0 8px; overflow: hidden; }
@@ -155,6 +169,8 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
     weatherEvery: 15 * MIN,  weatherStale: 2 * HOUR,
     alertEvery: 10 * MIN,    alertStale: 1 * HOUR,
     launchEvery: 30 * MIN,   launchStale: 12 * HOUR,
+    gridStale: 3 * HOUR, gridRevert: 90 * 1000,
+    jfMin: -12, jfMax: -6,
     statusEvery: 10 * MIN,   statusStale: 36 * HOUR,
     slotEvery: 20 * 1000,    slotHold: 60 * 1000,
     timeout: 20 * 1000,
@@ -214,7 +230,7 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
   var unitC = store("unitC") === true;
   var radio = DEFAULT_RADIO;
   var src = {
-    weather: [], alerts: { t: 0, data: null }, launch: { t: 0, data: store("launches") },
+    weather: [], alerts: { t: 0, data: null }, launch: { t: 0, data: null },
     status: { t: 0, data: null }
   };
   var due = { weather: 0, alerts: 0, launch: 0, status: 0 };
@@ -440,6 +456,9 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
       var txt = cur ? wxText(cur.weather_code) : "waiting for weather";
       if (cur && w && stale(w.t, C.weatherStale)) { txt += " · data " + ageText(w.t) + " old"; card.el.className = "card dim"; }
       else { card.el.className = "card" + (document.hidden ? " paused" : ""); }
+      var jfl = i === 0 ? nextJelly() : null;
+      if (jfl && Date.parse(jfl.net) - ms < 36 * HOUR) { txt = "\uD83E\uDEBC jellyfish watch " + clock(Date.parse(jfl.net), HOME.tz) + " " + untilText(Date.parse(jfl.net) - ms); card.cond.style.color = "#f7d58a"; }
+      else if (i === 0) { card.cond.style.color = ""; }
       card.cond.textContent = txt;
       setFx(card, cur && !stale(w.t, C.weatherStale) ? wxKind(cur.weather_code) : "");
       drawArc(card, p, ms);
@@ -486,19 +505,57 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
     getJson("https://api.weather.gov/alerts/active?point=" + p.lat + "," + p.lon, function (err, d) { if (!err && d && d.features) { got.nws = d.features; } fin(); });
     getJson("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" + p.lat + "&longitude=" + p.lon + "&current=us_aqi", function (err, d) { if (!err && d && d.current) { got.aqi = d.current.us_aqi; } fin(); });
   }
+  var LL = "https://ll.thespacedevs.com/2.2.0/launch/upcoming/";
+  var launches = loadLaunches();
+  function loadLaunches() {
+    var c = store("launches2");
+    return c && c.vsfb ? c : { t: 0, vsfb: [], other: [] };
+  }
+  function mapLaunch(r) {
+    return { name: r.name || "launch", net: r.net, pad: (r.pad && r.pad.name) || "", loc: (r.pad && r.pad.location && r.pad.location.name) || "",
+      status: (r.status && r.status.abbrev) || "", prov: (r.launch_service_provider && r.launch_service_provider.name) || "", prec: (r.net_precision && r.net_precision.name) || "" };
+  }
   function fetchLaunches() {
     if (DEMO) { return; }
-    getJson("https://ll.thespacedevs.com/2.2.0/launch/upcoming/?lsp__name=SpaceX&limit=6", function (err, d) {
-      if (!err && d && d.results) {
-        var out = [];
-        for (var i = 0; i < d.results.length; i++) {
-          var r = d.results[i];
-          out.push({ name: r.name || "launch", net: r.net, pad: (r.pad && r.pad.name) || "", loc: (r.pad && r.pad.location && r.pad.location.name) || "", status: (r.status && r.status.abbrev) || "" });
-        }
-        src.launch = { t: Date.now(), data: out }; store("launches", { t: Date.now(), list: out }); renderAll();
-      }
-    });
+    var parts = { vsfb: null, a: null, s: null }, pending = 3;
+    function fin() {
+      pending--;
+      if (pending > 0) { return; }
+      if (parts.vsfb) { launches.vsfb = parts.vsfb; launches.t = Date.now(); }
+      if (parts.a || parts.s) { launches.other = (parts.a || []).concat(parts.s || []); }
+      store("launches2", launches); renderAll();
+    }
+    function grab(url, key) {
+      getJson(url, function (err, d) {
+        if (!err && d && d.results) { var o = []; for (var i = 0; i < d.results.length; i++) { o.push(mapLaunch(d.results[i])); } parts[key] = o; }
+        fin();
+      });
+    }
+    grab(LL + "?location__ids=11&limit=12", "vsfb");          // 11 = Vandenberg SFB
+    grab(LL + "?search=Artemis&limit=3", "a");
+    grab(LL + "?search=Starship&limit=3", "s");
   }
+  function jellyElev(l) { var t = Date.parse(l.net); return isNaN(t) ? null : elevation(t, HOME.lat, HOME.lon); }
+  function isJelly(l) {
+    var e = jellyElev(l), t = Date.parse(l.net);
+    // a launch whose time is only known to the day or coarser cannot be called a twilight launch
+    var coarse = l.prec && !/^(minute|hour|second)/i.test(l.prec);
+    if (e === null || isNaN(t) || coarse || t < now() - 30 * MIN) { return false; }
+    return e >= C.jfMin && e <= C.jfMax;
+  }
+  function nextJelly() {
+    var l = launches.vsfb || [];
+    for (var i = 0; i < l.length; i++) { if (isJelly(l[i]) && Date.parse(l[i].net) > now() - 30 * MIN) { return l[i]; } }
+    return null;
+  }
+  function untilText(ms) {
+    var m = Math.round(ms / MIN); if (m < 0) { return "now"; }
+    if (m < 90) { return "in " + m + " min"; }
+    if (m < 48 * 60) { return "in " + Math.round(m / 60) + " h"; }
+    return "in " + Math.round(m / 1440) + " d";
+  }
+  function lname(n) { return esc(String(n).split("|").pop().replace(/^\s+|\s+$/g, "")); }
+  function stamp(t) { var z = zoneParts(t, HOME.tz); return z.mo + "/" + z.d + " " + clock(t, HOME.tz); }
   function fetchStatus() {
     if (DEMO) { return; }
     getJson("status.json?ts=" + Date.now(), function (err, d) {
@@ -616,22 +673,101 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
 
   /* ---------- rotating info slot ---------- */
   function launchPanel() {
-    var l = src.launch.data;
-    if (l && l.list) { src.launch.t = src.launch.t || l.t; l = l.list; }
-    if (!l || !l.length) { return null; }
-    var dim = stale(src.launch.t || (src.launch.data && src.launch.data.t), C.launchStale);
-    var html = "<h2>SpaceX launches</h2>";
-    for (var i = 0; i < l.length && i < 1; i++) {
-      var t = Date.parse(l[i].net), when = isNaN(t) ? "TBD" : clock(t, HOME.tz) + " " + zoneParts(t, HOME.tz).mo + "/" + zoneParts(t, HOME.tz).d;
-      html += '<div class="row"><span>' + esc(String(l[i].name).split("|").pop().replace(/^\s+|\s+$/g, "")) + '</span><b>' + when + "</b></div>";
-      html += '<div class="small">' + esc(l[i].pad + (l[i].loc ? ", " + l[i].loc : "")) + (l[i].status ? " · " + esc(l[i].status) : "") + "</div>";
+    var v = launches.vsfb || [], o = launches.other || [];
+    if (!v.length && !o.length) { return null; }
+    var dim = stale(launches.t, C.launchStale), html = "", i, t, e;
+    var jf = nextJelly();
+    if (jf) {
+      t = Date.parse(jf.net); e = jellyElev(jf);
+      html += '<h2 class="jf">Jellyfish watch</h2><div class="row"><span>' + lname(jf.name) + '</span><b>' + stamp(t) + " (" + untilText(t - now()) + ")</b></div>" +
+        '<div class="small keep">Vandenberg \u00B7 sun ' + e.toFixed(0) + '\u00B0 at home: plume should glow over LA</div>';
+    } else {
+      html += "<h2>Jellyfish watch</h2>";
+      var shown = false;
+      for (i = 0; i < v.length && !shown; i++) {
+        t = Date.parse(v[i].net); if (isNaN(t) || t < now() - 30 * MIN) { continue; }
+        e = jellyElev(v[i]); shown = true;
+        html += '<div class="row"><span>' + lname(v[i].name) + '</span><b>' + stamp(t) + "</b></div>" +
+          '<div class="small">next Vandenberg launch, sun ' + (e >= 0 ? "+" : "") + e.toFixed(0) + '\u00B0 at home: ' + (e > C.jfMax ? "too bright" : "too dark") + " for a jellyfish</div>";
+      }
+      if (!shown) { html += '<span class="small">no upcoming Vandenberg launches listed</span>'; }
+    }
+    // next Artemis / Starship date, if any
+    for (i = 0; i < o.length; i++) {
+      t = Date.parse(o[i].net);
+      if (isNaN(t) || t < now() - 86400000) { continue; }
+      html += '<div class="row"><span>' + lname(o[i].name) + '</span><b>' + (o[i].prec && o[i].prec !== "Minute" && o[i].prec !== "Hour" && o[i].prec !== "Day" ? esc(o[i].prec.toLowerCase()) + " " : "") + zoneParts(t, HOME.tz).mo + "/" + zoneParts(t, HOME.tz).y + "</b></div>";
+      break;
     }
     if (dim) { html += '<p class="small warn">launch data is old</p>'; }
-    return { html: html, dim: dim };
+    return { html: html, dim: dim, hold: !!jf };
+  }
+  var view = "water", revertTimer = null;
+  function gw(x) { return x === null || x === undefined ? "--" : (Math.abs(x) / 1000).toFixed(1) + " GW"; }
+  function gridChart(g, nowMin) {
+    var sr = g.series, n = 96, W = 960, H = 300, i, k;
+    var layers = [["solar", "#f0c36a"], ["wind", "#5cc9b8"], ["clean_other", "#7bc77b"], ["nuclear", "#b49be0"], ["gas", "#8a93a6"], ["imports", "#5b6b88"], ["batteries", "#4aa3ff"]];
+    var last = -1, maxY = 1, minY = 0;
+    for (i = 0; i < n; i++) {
+      if (sr.solar[i] === null || sr.solar[i] === undefined) { continue; }
+      last = i; var tot = 0;
+      for (k = 0; k < layers.length; k++) { var v = sr[layers[k][0]][i] || 0; if (k === 0 && v < 0) { v = 0; } if (v > 0) { tot += v; } else if (k === 6) { minY = Math.min(minY, v); } }
+      maxY = Math.max(maxY, tot);
+    }
+    for (i = 0; i < n; i++) { maxY = Math.max(maxY, sr.demand_fc[i] || 0, sr.demand[i] || 0); }
+    maxY *= 1.06;
+    var span = maxY - minY;
+    function X(i) { return (i / (n - 1) * W).toFixed(1); }
+    function Y(v) { return ((maxY - v) / span * H).toFixed(1); }
+    var cum = [], svg = "";
+    for (i = 0; i <= last; i++) { cum.push(0); }
+    for (k = 0; k < layers.length; k++) {
+      var key = layers[k][0], top = [], bot = [];
+      for (i = 0; i <= last; i++) {
+        var v2 = sr[key][i] || 0;
+        if (k === 6 && v2 < 0) { top.push(X(i) + "," + Y(0)); bot.unshift(X(i) + "," + Y(v2)); continue; }
+        if (v2 < 0) { v2 = 0; }
+        bot.unshift(X(i) + "," + Y(cum[i])); cum[i] += v2; top.push(X(i) + "," + Y(cum[i]));
+      }
+      if (top.length) { svg += '<polygon fill="' + layers[k][1] + '" fill-opacity="0.88" points="' + top.join(" ") + " " + bot.join(" ") + '"/>'; }
+    }
+    // home daylight arc (sun elevation, scaled) as a dashed line across the whole local day
+    var start = localMidnight(now(), HOME.tz), pts = [];
+    for (i = 0; i < n; i++) { var el = elevation(start + i * 15 * MIN, HOME.lat, HOME.lon); pts.push(X(i) + "," + (H - Math.max(0, el) / 35 * H * 0.8).toFixed(1)); }
+    svg += '<polyline fill="none" stroke="#fff" stroke-opacity="0.55" stroke-dasharray="5 5" stroke-width="1.5" vector-effect="non-scaling-stroke" points="' + pts.join(" ") + '"/>';
+    var dl = [], fl = [];
+    for (i = 0; i < n; i++) { if (sr.demand[i] !== null && sr.demand[i] !== undefined) { dl.push(X(i) + "," + Y(sr.demand[i])); } if (sr.demand_fc[i] !== null && sr.demand_fc[i] !== undefined) { fl.push(X(i) + "," + Y(sr.demand_fc[i])); } }
+    svg += '<polyline fill="none" stroke="#ff7a59" stroke-opacity="0.8" stroke-dasharray="2 4" stroke-width="2" vector-effect="non-scaling-stroke" points="' + fl.join(" ") + '"/>';
+    svg += '<polyline fill="none" stroke="#ffb199" stroke-width="2.5" vector-effect="non-scaling-stroke" points="' + dl.join(" ") + '"/>';
+    svg += '<line x1="' + X(last < 0 ? 0 : last) + '" x2="' + X(last < 0 ? 0 : last) + '" y1="0" y2="' + H + '" stroke="#fff" stroke-opacity="0.5" vector-effect="non-scaling-stroke"/>';
+    svg += '<line x1="0" x2="' + W + '" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="#fff" stroke-opacity="0.3" vector-effect="non-scaling-stroke"/>';
+    return '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" style="width:100%;height:100%;display:block">' + svg + "</svg>";
+  }
+  function renderGrid(el) {
+    var g = src.status.data && src.status.data.grid;
+    if (!g) { return '<div class="gwrap"><div class="gh">Grid status not loaded yet</div></div>'; }
+    var ok = /^normal$/i.test(g.status || "Normal"), b = g.batteries_mw || 0;
+    var head = "Grid " + Math.round(g.renewables_pct) + "% renewable \u00B7 batteries " + (b < 0 ? "charging " : "discharging ") + gw(b) + " \u00B7 " + esc(String(g.status || "normal").toLowerCase());
+    var slot = esc(String(g.slot || "").replace(/^.* /, ""));
+    var html = '<div class="gwrap"><div class="gh' + (ok ? "" : " bad") + '">' + head + "</div>" +
+      '<div class="gsub">Demand ' + gw(g.demand_mw) + " \u00B7 solar " + gw(g.solar_mw) + " \u00B7 reserves " + gw(g.reserve_mw) + " (" + gw(g.required_reserve_mw) + " required) \u00B7 CAISO as of " + slot + " PT</div>" +
+      '<div class="gchart">' + (g.series ? gridChart(g) : "") + "</div>" +
+      '<div class="gax"><span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>12a</span></div>' +
+      '<div class="gleg"><i style="background:#f0c36a"></i>solar <i style="background:#5cc9b8"></i>wind <i style="background:#7bc77b"></i>hydro/geo/bio <i style="background:#b49be0"></i>nuclear <i style="background:#8a93a6"></i>gas <i style="background:#5b6b88"></i>imports <i style="background:#4aa3ff"></i>batteries <b>- - -</b> sun over La Crescenta <b style="color:#ffb199">\u2014</b> demand</div>' +
+      '<div class="gstory">Water and power: the State Water Project is the largest single user of electricity in California, and its pumping shifts toward the midday solar hours when the grid is flush. ' +
+      (b < -2000 ? "Right now batteries are charging from solar. " : (b > 2000 ? "Right now batteries are covering the evening ramp as the sun sets. " : "")) + "</div></div>";
+    return html;
   }
   var waterImgKey = "";
   function renderWater() {
     var el = document.getElementById("water"), s = src.status.data, w = s && s.wscr, asOf = (w && w.as_of) || "";
+    if (view === "grid") {
+      var gd = s && s.grid, gstale = gd && (now() - Date.parse(gd.fetched || s.generated)) > C.gridStale;
+      el.className = "grid" + (gstale ? " dim" : "");
+      el.innerHTML = renderGrid(el) + '<div id="wcap">tap for water supply \u00B7 <a href="https://www.caiso.com/todays-outlook" target="_blank" rel="noopener">CAISO Today\'s Outlook</a></div>';
+      waterImgKey = "";
+      return;
+    }
     var gen = (s && s.generated) || "seed";
     if (waterImgKey !== gen || !document.getElementById("wimg")) {
       waterImgKey = gen;
@@ -639,7 +775,13 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
     }
     var dim = !!asOf && (now() - Date.parse(asOf)) > 14 * 86400000;
     el.className = dim ? "dim" : "";
-    document.getElementById("wcap").innerHTML = 'Met report' + (asOf ? " as of " + esc(asOf) : "") + ' \u00B7 <a href="https://www.bewaterwise.com/water_supply_conditions/water_supply_conditions.pdf" target="_blank" rel="noopener">open PDF</a>';
+    document.getElementById("wcap").innerHTML = 'tap for grid status \u00B7 Met report' + (asOf ? " as of " + esc(asOf) : "") + ' \u00B7 <a href="https://www.bewaterwise.com/water_supply_conditions/water_supply_conditions.pdf" target="_blank" rel="noopener">open PDF</a>';
+  }
+  function toggleView() {
+    view = view === "water" ? "grid" : "water";
+    clearTimeout(revertTimer);
+    if (view === "grid") { revertTimer = setTimeout(function () { view = "water"; renderWater(); }, C.gridRevert); }
+    renderWater();
   }
   function skyPanel() {
     var ms = now(), so = solsticeInfo(ms), f = moonPhase(ms);
@@ -685,10 +827,22 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
     src.weather[0] = mkWeather({ temperature_2m: 52, weather_code: 0, cloud_cover: 5, wind_speed_10m: 6, wind_gusts_10m: 38, is_day: 1 }, homeLows, series(14, function () { return 68; }), series(14, function () { return 0; }));
     src.weather[1] = mkWeather({ temperature_2m: 24, weather_code: 73, cloud_cover: 95, wind_speed_10m: 14, wind_gusts_10m: 22, is_day: 1 }, series(14, function () { return 18; }), series(14, function () { return 30; }), series(14, function () { return 0.1; }));
     src.alerts = { t: t, data: { nws: [{ properties: { event: "Red Flag Warning" } }], aqi: 62 } };
-    src.launch = { t: t, data: { t: t, list: [
-      { name: "Falcon 9 Block 5 | Starlink Group 11-9", net: new Date(base + 6 * HOUR).toISOString(), pad: "SLC-4E", loc: "Vandenberg SFB, CA, USA", status: "Go" },
-      { name: "Falcon 9 Block 5 | Transporter-15", net: new Date(base + 2 * 86400000).toISOString(), pad: "SLC-40", loc: "Cape Canaveral SFS, FL, USA", status: "TBC" } ] } };
-    src.status = { t: t, data: { generated: new Date(t).toISOString(), wscr: {
+    launches = { t: t, vsfb: [
+      { name: "Falcon 9 Block 5 | Starlink Group 11-9", net: new Date(base + 5.5 * HOUR).toISOString(), pad: "SLC-4E", loc: "Vandenberg SFB, CA, USA", status: "Go", prec: "Minute" },
+      { name: "Falcon 9 Block 5 | NROL-53", net: new Date(base + 2 * 86400000).toISOString(), pad: "SLC-4E", loc: "Vandenberg SFB, CA, USA", status: "TBC", prec: "Minute" } ],
+      other: [{ name: "SLS Block 1 | Artemis III", net: "2027-06-30T00:00:00Z", pad: "LC-39B", loc: "Kennedy Space Center, FL, USA", status: "TBD", prec: "Month" }] };
+    var S = [], Wd = [], Co = [], Nu = [], Gs = [], Im = [], Ba = [], De = [], Df = [];
+    for (var q = 0; q < 96; q++) {
+      var hh = q / 4, sun = Math.max(0, Math.sin((hh - 6.5) / 11 * Math.PI)) * 14500, shown = q <= 48;
+      S.push(shown ? Math.round(sun) : null); Wd.push(shown ? 3200 : null); Co.push(shown ? 2800 : null); Nu.push(shown ? 2200 : null);
+      Gs.push(shown ? Math.round(9000 - sun * 0.4) : null); Im.push(shown ? Math.round(6500 - sun * 0.4) : null);
+      Ba.push(shown ? Math.round(sun > 9000 ? -6000 : (hh < 6 ? 0 : 800)) : null);
+      Df.push(Math.round(21000 + 7000 * Math.exp(-Math.pow((hh - 17.5) / 3, 2))) ); De.push(shown ? Df[q] + 300 : null);
+    }
+    src.status = { t: t, data: { generated: new Date(t).toISOString(),
+      grid: { fetched: new Date(t).toISOString(), slot: "12/09/2026 12:00", status: "Normal", renewables_pct: 64, batteries_mw: -7201, demand_mw: 29416, solar_mw: 14156, reserve_mw: 2782, required_reserve_mw: 1171,
+        series: { step: 15, solar: S, wind: Wd, clean_other: Co, nuclear: Nu, gas: Gs, imports: Im, batteries: Ba, demand: De, demand_fc: Df } },
+      wscr: {
       as_of: "2026-12-08", sierra_rain_in: 10.1, uc_rain_in: 9.6, sierra_swe_in: 4.5, uc_swe_in: 3.7,
       oroville_maf: 1.48, powell_maf: 6.56, mead_maf: 7.08, swp_san_luis_taf: 967, san_luis_total_maf: 1.5,
       powell_ft: 3541.75, mead_ft: 1041.51, powell_inflow_pct: 119 } } };
@@ -760,6 +914,7 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
     cards[1].city.addEventListener("click", openPicker);
     document.getElementById("q").addEventListener("input", function (e) { clearTimeout(searchTimer); var v = e.target.value; searchTimer = setTimeout(function () { search(v); }, 350); });
     document.getElementById("main").addEventListener("click", function (e) { if (e.target !== cards[1].city) { closePicker(); } });
+    document.getElementById("water").addEventListener("click", function (e) { var a = e.target; while (a && a !== this) { if (a.tagName === "A") { return; } a = a.parentNode; } toggleView(); });
     document.getElementById("slot").addEventListener("click", function () { slotHoldUntil = Date.now() + C.slotHold; renderSlot(true); });
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("pageshow", onVisible);

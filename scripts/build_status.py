@@ -4,6 +4,7 @@ Currently: the Met Water Supply Conditions Report (parsed from its PDF), generat
 of the last deployed status.json. Reservoir, snowpack and ISS sources are not yet built."""
 import argparse, json, datetime, os, re, subprocess, urllib.request
 
+CAISO = "https://www.caiso.com/outlook/current/"
 REPORT_URL = "https://www.bewaterwise.com/water_supply_conditions/water_supply_conditions.pdf"
 
 def load_previous(site_url):
@@ -67,6 +68,74 @@ def fetch_report(cache):
         raise ValueError("report parse incomplete: %r" % rep)
     return rep
 
+def _get(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "horizon-board-pipeline"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return r.read().decode("utf-8", "replace")
+
+def _csv(text):
+    lines = [l.strip() for l in text.strip().splitlines() if l.strip()]
+    head = lines[0].split(",")
+    return head, [l.split(",") for l in lines[1:]]
+
+def _num(x):
+    try:
+        return float(x)
+    except Exception:
+        return None
+
+def fetch_grid():
+    """CAISO Today's Outlook: current stats plus today's 15-minute supply and demand curves (Pacific time)."""
+    st = json.loads(_get(CAISO + "stats.txt"))
+    status = st.get("gridstatus") or ["Normal"]
+    out = {
+        "slot": st.get("slotDate"),
+        "status": ", ".join(status) if isinstance(status, list) else str(status),
+        "renewables_pct": st.get("renewablesPercent"),
+        "batteries_mw": st.get("currentBatteries"),
+        "demand_mw": st.get("CurrentSystemDemand"),
+        "solar_mw": st.get("currentSolar"),
+        "reserve_mw": st.get("Current_reserve"),
+        "required_reserve_mw": st.get("Required_reserve"),
+        "peak_today_mw": st.get("TodaysPeakDemand"),
+        "forecast_peak_mw": st.get("todayForecastPeakDemand"),
+    }
+    n = 96
+    cols = {k: [None] * n for k in ("solar", "wind", "clean_other", "nuclear", "gas", "imports", "batteries", "demand", "demand_fc")}
+    head, rows = _csv(_get(CAISO + "fuelsource.csv"))
+    ix = {h: i for i, h in enumerate(head)}
+    for r in rows:
+        hh, mm = r[0].split(":")
+        m = int(hh) * 60 + int(mm)
+        if m % 15 or m // 15 >= n:
+            continue
+        i = m // 15
+        g = lambda name: _num(r[ix[name]]) if name in ix and ix[name] < len(r) else None
+        v = lambda name: g(name) or 0
+        cols["solar"][i] = g("Solar")
+        cols["wind"][i] = g("Wind")
+        cols["clean_other"][i] = v("Geothermal") + v("Biomass") + v("Biogas") + v("Small hydro") + v("Large Hydro")
+        cols["nuclear"][i] = g("Nuclear")
+        cols["gas"][i] = v("Natural Gas") + v("Coal") + v("Other")
+        cols["imports"][i] = g("Imports")
+        cols["batteries"][i] = g("Batteries")
+    head, rows = _csv(_get(CAISO + "demand.csv"))
+    ix = {h: i for i, h in enumerate(head)}
+    for r in rows:
+        hh, mm = r[0].split(":")
+        m = int(hh) * 60 + int(mm)
+        if m % 15 or m // 15 >= n:
+            continue
+        i = m // 15
+        if "Current demand" in ix and ix["Current demand"] < len(r):
+            cols["demand"][i] = _num(r[ix["Current demand"]])
+        if "Day ahead forecast" in ix and ix["Day ahead forecast"] < len(r):
+            cols["demand_fc"][i] = _num(r[ix["Day ahead forecast"]])
+    out["series"] = dict(step=15, **cols)
+    if out["renewables_pct"] is None or sum(1 for x in cols["solar"] if x is not None) < 8:
+        raise ValueError("grid parse incomplete")
+    return out
+
 def copy_image(cache, out):
     src = os.path.join(cache, "water_supply.png")
     if os.path.exists(src):
@@ -106,6 +175,12 @@ def main():
                     out["wscr"] = json.load(f)
             except Exception as e2:
                 print("no seed either:", e2)
+    try:
+        out["grid"] = {"fetched": now, "source": CAISO, **fetch_grid()}
+    except Exception as e:
+        print("grid failed, carrying forward:", e)
+        if prev.get("grid"):
+            out["grid"] = prev["grid"]
     for key in ("agendas", "iss"):
         if key in prev:
             out[key] = prev[key]
