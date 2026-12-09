@@ -58,11 +58,21 @@ def fetch_report(cache):
         f.write(r.read())
     text = subprocess.run(["pdftotext", pdf, "-"], capture_output=True, text=True, check=True).stdout
     layout = subprocess.run(["pdftotext", "-layout", pdf, "-"], capture_output=True, text=True, check=True).stdout
+    # picture of the whole report for the board, cropped to the content area
+    out_png = os.path.join(cache, "water_supply")
+    subprocess.run(["pdftocairo", "-png", "-r", "150", "-singlefile", "-x", "85", "-y", "45", "-W", "1980", "-H", "1190", pdf, out_png], check=True)
     rep = parse_report(text, layout)
     # a parse that lost most fields is treated as a failure so the last good report is carried forward
     if sum(1 for v in rep.values() if v is not None) < 10:
         raise ValueError("report parse incomplete: %r" % rep)
     return rep
+
+def copy_image(cache, out):
+    src = os.path.join(cache, "water_supply.png")
+    if os.path.exists(src):
+        d = os.path.join(os.path.dirname(os.path.abspath(out)), "water_supply.png")
+        with open(src, "rb") as f, open(d, "wb") as g:
+            g.write(f.read())
 
 def main():
     ap = argparse.ArgumentParser()
@@ -85,6 +95,7 @@ def main():
         out["water"] = water
     try:
         out["wscr"] = {"fetched": now, "source": REPORT_URL, **fetch_report(a.cache)}
+        copy_image(a.cache, a.out)
     except Exception as e:
         print("water report failed, carrying forward:", e)
         if prev.get("wscr"):

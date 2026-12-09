@@ -40,6 +40,7 @@ jobs:
           cp index.html manifest.webmanifest dist/
           cp -r config icons dist/
           if [ -f status.json ]; then cp status.json dist/; fi
+          if [ -f water_supply.png ]; then cp water_supply.png dist/; fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
