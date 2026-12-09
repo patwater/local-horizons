@@ -39,6 +39,7 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 28px; margin: 0 1
 #ageNote { font-size: 12px; white-space: nowrap; overflow: hidden; color: var(--muted); -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; }
 #radio { display: -webkit-flex; display: flex; margin-right: 0; }
 #radio a { display: block; min-height: 44px; line-height: 44px; padding: 0 10px; margin-left: 5px; border-radius: 8px; background: var(--panel); border: 1px solid rgba(255,255,255,0.2); color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 500; white-space: nowrap; }
+#radio a.on { background: var(--gold); color: #1a1200; border-color: var(--gold); }
 #radio a:active { background: rgba(255,255,255,0.22); }
 #main { -webkit-flex: 6 1 0; flex: 6 1 0; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-gap: 8px; margin-top: 6px; position: relative; }
 #lower { -webkit-flex: 4 1 0; flex: 4 1 0; min-height: 0; display: grid; grid-template-columns: 1fr 1.25fr 1fr; grid-gap: 8px; margin-top: 8px; }
@@ -138,10 +139,10 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 28px; margin: 0 1
   var DEFAULT_PLACES = [HOME, PARK_CITY];
   var NPLACES = 2;
   var DEFAULT_RADIO = [
-    { name: "KNX", label: "KNX News 1070", url: "https://www.audacy.com/stations/knxnews" },
-    { name: "KROQ", label: "KROQ 106.7", url: "https://www.audacy.com/kroq" },
-    { name: "Jack", label: "93.1 Jack FM", url: "https://www.audacy.com/931jackfm" },
-    { name: "KUSC", label: "91.5 KUSC", url: "https://www.kusc.org/listen/" }
+    { name: "KNX", label: "KNX News 1070", url: "https://www.audacy.com/stations/knxnews", stream: "https://playerservices.streamtheworld.com/api/livestream-redirect/KNXAM.mp3" },
+    { name: "KROQ", label: "KROQ 106.7", url: "https://www.audacy.com/kroq", stream: "https://playerservices.streamtheworld.com/api/livestream-redirect/KROQFM.mp3" },
+    { name: "Jack", label: "93.1 Jack FM", url: "https://www.audacy.com/931jackfm", stream: "https://playerservices.streamtheworld.com/api/livestream-redirect/KCBSFM.mp3" },
+    { name: "KUSC", label: "91.5 KUSC", url: "https://www.kusc.org/listen/", stream: "https://playerservices.streamtheworld.com/api/livestream-redirect/KUSCAAC.aac" }
   ];
 
   var params = {};
@@ -496,10 +497,31 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 28px; margin: 0 1
   }
 
   /* ---------- radio ---------- */
+  var audio = null, playing = -1, failed = {}, playTimer = null;
+  function stopAudio() {
+    clearTimeout(playTimer);
+    if (audio) { try { audio.pause(); audio.removeAttribute("src"); audio.load(); } catch (e) {} }
+    playing = -1;
+  }
+  function playStation(i) {
+    var st = radio[i];
+    stopAudio();
+    try {
+      if (!audio) { audio = new Audio(); audio.preload = "none"; audio.addEventListener("error", function () { if (playing >= 0) { failed[radio[playing].label] = true; stopAudio(); renderRadio(); } }); }
+      playing = i; audio.src = st.stream;
+      var pr = audio.play();
+      if (pr && pr.catch) { pr.catch(function () { if (playing === i) { failed[st.label] = true; stopAudio(); renderRadio(); } }); }
+      // a stream that has not started within 12 seconds counts as failed
+      playTimer = setTimeout(function () { if (playing === i && audio.paused) { failed[st.label] = true; stopAudio(); renderRadio(); } }, 12000);
+    } catch (e) { failed[st.label] = true; stopAudio(); }
+    renderRadio();
+  }
   function renderRadio() {
     var nav = document.getElementById("radio"), html = "";
     for (var i = 0; i < radio.length; i++) {
-      html += '<a href="' + String(radio[i].url).replace(/"/g, "") + '" target="_blank" rel="noopener">' + String(radio[i].label).replace(/</g, "&lt;") + "</a>";
+      var r = radio[i], can = r.stream && !failed[r.label], on = i === playing;
+      html += '<a href="' + String(r.url).replace(/"/g, "") + '" target="_blank" rel="noopener" data-i="' + i + '"' + (on ? ' class="on"' : "") + ">" +
+        (can ? (on ? "\u275A\u275A " : "\u25B6 ") : "") + String(r.label).replace(/</g, "&lt;") + (r.stream && failed[r.label] ? " \u2197" : "") + "</a>";
     }
     nav.innerHTML = html;
   }
@@ -688,7 +710,7 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 28px; margin: 0 1
     if (DEMO) { return; }
     var z = zoneParts(Date.now(), HOME.tz);
     var key = z.y + "-" + z.mo + "-" + z.d;
-    if (z.h === C.reloadHour && z.mi >= C.reloadMinute && store("reloaded") !== key) {
+    if (playing < 0 && z.h === C.reloadHour && z.mi >= C.reloadMinute && store("reloaded") !== key) {
       store("reloaded", key);
       try {
         fetch("index.html?ts=" + Date.now(), { cache: "no-store" }).then(function (r) { if (r.ok) { location.reload(); } }, function () {});
@@ -705,6 +727,14 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 28px; margin: 0 1
     window.addEventListener("orientationchange", setHeight);
     for (var i = 0; i < NPLACES; i++) { cards.push(buildCard(i)); }
     renderRadio();
+    document.getElementById("radio").addEventListener("click", function (e) {
+      var a = e.target; while (a && a.tagName !== "A") { a = a.parentNode; }
+      if (!a || !a.getAttribute("data-i")) { return; }
+      var i = +a.getAttribute("data-i"), r = radio[i];
+      if (!r.stream || failed[r.label]) { return; } // no in-page stream: let the link open normally
+      e.preventDefault();
+      if (playing === i) { stopAudio(); renderRadio(); } else { playStation(i); }
+    });
     var u = document.getElementById("unit");
     u.textContent = unitC ? "°C" : "°F";
     u.addEventListener("click", function () { unitC = !unitC; store("unitC", unitC); u.textContent = unitC ? "°C" : "°F"; renderAll(); });
