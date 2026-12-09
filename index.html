@@ -86,8 +86,8 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 28px; margin: 0 1
 .wgrid div { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; }
 .wgrid b { font-family: var(--mono); font-weight: 500; }
 .warn { color: #ffb4a8; }
-#fire { display: none; position: absolute; z-index: 20; top: 0; left: 0; right: 0; background: var(--alert); color: var(--alert-ink); border-radius: 14px; padding: 12px 18px; font-size: 26px; font-weight: 600; line-height: 1.2; box-shadow: 0 4px 24px rgba(0,0,0,0.5); }
-#fire small { display: block; font-size: 15px; font-weight: 500; }
+#fire { display: none; -webkit-flex: 0 0 auto; flex: 0 0 auto; margin-top: 6px; background: var(--alert); color: var(--alert-ink); border-radius: 12px; padding: 7px 16px; font-size: 22px; font-weight: 600; line-height: 1.2; }
+#fire small { font-size: 14px; font-weight: 500; margin-left: 10px; }
 .hidden { display: none !important; }
 @media (max-width: 819px), (orientation: portrait) {
   body { overflow: auto; }
@@ -109,9 +109,8 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 28px; margin: 0 1
     <nav id="radio" aria-label="Radio"></nav>
   </header>
   <div id="picker"><input id="q" type="search" placeholder="Search for a city" autocomplete="off" autocorrect="off" autocapitalize="words"><div id="results"></div></div>
-  <section id="main">
-    <div id="fire" role="alert"></div>
-  </section>
+  <div id="fire" role="alert"></div>
+  <section id="main"></section>
   <section id="lower">
     <div class="panel" id="garden"></div>
     <div class="panel" id="water"></div>
@@ -587,7 +586,7 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 28px; margin: 0 1
   function renderWater() {
     var el = document.getElementById("water"), s = src.status.data, w = s && s.wscr;
     var html = "<h2>Water supply</h2>";
-    if (!w) { el.innerHTML = html + '<p class="small">Met water supply report not loaded yet</p>'; return; }
+    if (!w) { el.innerHTML = html + '<p class="small">Met water supply report not loaded yet. <a href="https://www.bewaterwise.com/water_supply_conditions/water_supply_conditions.pdf" target="_blank" rel="noopener" style="color:inherit">Open the PDF</a></p>'; return; }
     var dim = stale(src.status.t, C.statusStale);
     if (w.oroville_maf != null) { html += bar("Oroville", w.oroville_maf / CAP.oroville * 100, w.oroville_maf + " MAF"); }
     if (w.swp_san_luis_taf != null) { html += bar("SWP San Luis", w.swp_san_luis_taf / 1000 / CAP.swp * 100, Math.round(w.swp_san_luis_taf) + " TAF"); }
@@ -596,7 +595,7 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 28px; margin: 0 1
     function cell(l, v, u) { return v == null ? "" : '<div><span>' + l + "</span><b>" + v + u + "</b></div>"; }
     html += '<div class="wgrid">' + cell("N. Sierra rain", w.sierra_rain_in, " in") + cell("N. Sierra snow", w.sierra_swe_in, " in") +
       cell("Upper CO rain", w.uc_rain_in, " in") + cell("Upper CO snow", w.uc_swe_in, " in") + "</div>";
-    html += '<div class="small">' + (w.powell_inflow_pct != null ? "Powell inflow forecast " + w.powell_inflow_pct + "% \u00B7 " : "") + "Met report as of " + esc(w.as_of || "?") + (dim ? " \u00B7 old" : "") + "</div>";
+    html += '<div class="small">' + (w.powell_inflow_pct != null ? "Powell inflow forecast " + w.powell_inflow_pct + "% \u00B7 " : "") + '<a href="https://www.bewaterwise.com/water_supply_conditions/water_supply_conditions.pdf" target="_blank" rel="noopener" style="color:inherit">Met report</a> as of ' + esc(w.as_of || "?") + (dim ? " \u00B7 old" : "") + "</div>";
     el.innerHTML = html; el.className = "panel" + (dim ? " dim" : "");
   }
   function skyPanel() {
