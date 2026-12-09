@@ -1,0 +1,14 @@
+name: keepalive
+on:
+  schedule:
+    - cron: "11 6 1 * *"
+  workflow_dispatch:
+permissions:
+  actions: write
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      # Re-enables scheduled workflows through the API so GitHub's 60-day inactivity rule never fires.
+      # Unverified against the live service; if the board ever goes stale, check this first.
+      - uses: liskin/gh-workflow-keepalive@v1
