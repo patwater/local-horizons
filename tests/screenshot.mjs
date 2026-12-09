@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 
 const sizes = [["home", 1024, 768], ["safari", 1024, 690], ["portrait", 768, 1024]];
-const now = "2026-12-09T20:00:00Z"; // noon in La Crescenta, evening in Reykjavik, 7am Sydney next day
+const now = "2026-12-09T20:00:00Z"; // noon in La Crescenta, 1pm in Park City
 mkdirSync("tests/shots", { recursive: true });
 const server = spawn("python3", ["-m", "http.server", "8765"], { stdio: "ignore" });
 await new Promise((r) => setTimeout(r, 800));

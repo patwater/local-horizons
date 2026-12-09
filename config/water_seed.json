@@ -1,0 +1,17 @@
+{
+  "fetched": "2026-12-09T00:00:00Z",
+  "source": "https://www.bewaterwise.com/water_supply_conditions/water_supply_conditions.pdf",
+  "as_of": "2026-12-08",
+  "sierra_rain_in": 10.1,
+  "uc_rain_in": 9.6,
+  "sierra_swe_in": 4.5,
+  "uc_swe_in": 3.7,
+  "oroville_maf": 1.48,
+  "powell_maf": 6.56,
+  "mead_maf": 7.08,
+  "swp_san_luis_taf": 967.0,
+  "san_luis_total_maf": 1.5,
+  "powell_ft": 3541.75,
+  "mead_ft": 1041.51,
+  "powell_inflow_pct": 119.0
+}

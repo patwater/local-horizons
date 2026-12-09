@@ -7,17 +7,18 @@ A single-file wall display for an old iPad: sky, weather and countdowns for thre
 - iPad model: **not yet recorded** (Settings, General, About)
 - iOS version: **not yet recorded**. The code targets Safari on iOS 12 or later; tell the agent if it is older.
 
-## Setup on the iPad
+## Setup on the iPad (plain Safari tab)
 
-1. In the repo settings, set Pages source to "GitHub Actions". Pushing to `main` deploys the site, and it redeploys hourly.
-2. Open the Pages URL in Safari, tap Share, then Add to Home Screen, and launch from that icon.
-3. Keep the iPad on power, set Auto-Lock to Never (Settings, Display & Brightness), and optionally use Guided Access to pin the board.
-4. Places and the unit toggle are stored per app, so a home-screen app starts from the defaults (La Crescenta, Reykjavik, Sydney).
+1. One time, in the GitHub repo: Settings, Pages, Source: "GitHub Actions". Then merge this work to `main`. Every push to `main` and every hour the site is rebuilt and deployed.
+2. On the iPad, open `https://patwater.github.io/local-horizons/` in Safari and leave that tab open. No home-screen install is needed (the home-screen option still works).
+3. Keep the iPad on power and set Auto-Lock to Never (Settings, Display & Brightness).
+4. The second sky card defaults to Park City. Tap its city name to search for another city; the choice is remembered in that browser.
+5. The page reloads itself around 3:30 a.m. and refreshes whenever Safari wakes the tab.
 
 ## Changing things
 
 - Radio stations: `config/radio.json` (the same defaults are built into `index.html`).
-- State Water Project allocation: edit `config/manual.json` with the value and the date announced.
+- Water supply panel: the deploy job downloads Met's one-page Water Supply Conditions Report PDF each hour, parses it with `pdftotext`, and publishes the numbers in `status.json`. If a download fails, the last good numbers are kept and the panel dims after 36 hours. `config/water_seed.json` holds the December 8, 2026 snapshot as a first-deploy fallback.
 - Demo mode: `?demo=1&now=2026-12-09T20:00:00Z` shows sample data for every panel.
 
 ## Checks
