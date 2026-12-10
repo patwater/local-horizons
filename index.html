@@ -65,6 +65,12 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
 #wcap { max-width: 95%; }
 .three { display: grid; grid-template-columns: 1.15fr 1fr 1fr; grid-column-gap: 18px; -webkit-flex: 1 1 0; flex: 1 1 0; min-height: 0; margin-top: 6px; overflow: hidden; }
 .ncol { min-width: 0; overflow: hidden; }
+.four { display: grid; grid-template-columns: 1fr 1fr 1.1fr 0.8fr; grid-column-gap: 14px; -webkit-flex: 1 1 0; flex: 1 1 0; min-height: 0; margin-top: 6px; overflow: hidden; }
+.evn { font-size: 14px; margin: 2px 0; }
+.evn b { font-family: var(--mono); font-weight: 500; color: var(--ink); }
+.evl { margin: 3px 0 4px; padding-left: 15px; font-size: 12px; line-height: 1.25; }
+.evl li { margin: 0 0 3px; max-height: 31px; overflow: hidden; }
+.gsmall a { color: var(--steel); }
 .nh { color: var(--gold); font-size: 14px; }
 .nw { display: block; text-decoration: none; color: var(--ink); margin: 0 0 9px; }
 .nt { display: block; font-size: 14px; line-height: 1.25; max-height: 54px; overflow: hidden; }
@@ -795,8 +801,8 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
     return html;
   }
   var waterImgKey = "";
-  var VIEWS = ["water", "grid", "gas", "fuel", "economy", "markets", "news"];
-  var VIEW_NAMES = { water: "Water supply", grid: "Electricity", gas: "Natural gas", fuel: "Liquid fuels", economy: "CA economy", markets: "Markets", news: "Local news" };
+  var VIEWS = ["water", "grid", "gas", "fuel", "economy", "markets", "news", "events"];
+  var VIEW_NAMES = { water: "Water supply", grid: "Electricity", gas: "Natural gas", fuel: "Liquid fuels", economy: "CA economy", markets: "Markets", news: "Local news", events: "Upcoming events" };
   function pct1(x) { return (x > 0 ? "+" : "") + x.toFixed(1) + "%"; }
   function sgn(x, d) { return (x > 0 ? "+" : (x < 0 ? "\u2212" : "")) + Math.abs(x).toFixed(d); }
   function hbar(label, val, max, color, txt) {
@@ -893,6 +899,36 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
     return '<div class="gwrap"><div class="gh">Local news: La Crescenta, Pasadena and Los Angeles</div>' +
       '<div class="gsub">Headlines from local outlets (links open the story) · updated with each deploy</div><div class="three">' + html + "</div></div>";
   }
+  function fmtDay(iso) {
+    var p = iso.split("-"), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2], 12));
+    return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()] + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()] + " " + (+p[2]);
+  }
+  function renderEvents() {
+    var ev = src.status.data && src.status.data.events;
+    if (!ev || !ev.orgs) { return '<div class="gwrap"><div class="gh">Events not loaded yet</div></div>'; }
+    var cols = "", i, j;
+    for (i = 0; i < ev.orgs.length; i++) {
+      var o = ev.orgs[i], nx = "", ag = o.agenda, li = "";
+      for (j = 0; j < o.next.length && j < 2; j++) {
+        nx += '<div class="evn"><b>' + fmtDay(o.next[j].date) + "</b> " + esc(o.next[j].time || "") + (j === 0 && o.next[j].basis && o.org !== "Met" ? ' <span class="gsmall">(' + esc(o.next[j].basis) + ")</span>" : "") + "</div>";
+      }
+      if (ag) {
+        for (j = 0; j < ag.items.length; j++) { li += "<li>" + esc(ag.items[j]) + "</li>"; }
+        li = '<div class="gt nh">' + (ag.upcoming ? "Agenda " : "Last agenda ") + fmtDay(ag.date) + '</div><ul class="evl">' + li + "</ul>" +
+          '<div class="gsmall">' + (ag.more ? "+" + ag.more + " more " : "") + (ag.consent ? "+ " + ag.consent + " consent items " : "") + '<a href="' + safeUrl(ag.url) + '" target="_blank" rel="noopener">full agenda</a></div>';
+      } else { li = '<div class="gsmall">' + (o.error ? "agenda unavailable" : "no agenda posted yet") + "</div>"; }
+      cols += '<div class="ncol"><div class="gt nh"><a href="' + safeUrl(o.page) + '" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">' + esc(o.org) + "</a></div>" + nx + li + "</div>";
+    }
+    var man = "";
+    for (i = 0; i < (ev.manual || []).length && i < 3; i++) {
+      var m = ev.manual[i];
+      man += '<div class="evn"><b>' + fmtDay(m.date) + "</b> " + esc(m.time || "") + " " + esc(m.title) + (m.where ? ' <span class="gsmall">' + esc(m.where) + "</span>" : "") + "</div>";
+    }
+    var cv = ev.civitas || {};
+    cols += '<div class="ncol"><div class="gt nh"><a href="' + safeUrl(cv.url) + '" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">' + esc(cv.name || "Civitas") + "</a></div>" + (man || '<div class="gsmall">' + esc(cv.note || "") + " \u2013 tap the name to open it</div>") + "</div>";
+    return '<div class="gwrap"><div class="gh">Upcoming events: water boards and Civitas</div>' +
+      '<div class="gsub">CVWD and FMWD dates follow each board\u2019s standing schedule; Met dates come from its Legistar calendar. Confirm before attending.</div><div class="four">' + cols + "</div></div>";
+  }
   function faceDim(v) {
     var s = src.status.data; if (!s) { return false; }
     function old(o, lim) { return !!o && (now() - Date.parse(o.fetched || s.generated)) > lim; }
@@ -902,15 +938,16 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
     if (v === "economy") { return !!s.economy && (now() - Date.parse(s.economy.latest)) > 75 * 86400000; }
     if (v === "markets") { return old(s.markets, 5 * 86400000); }
     if (v === "news") { return old(s.news, 12 * HOUR); }
+    if (v === "events") { return old(s.events, 3 * 86400000); }
     return false;
   }
   function dots() { var h = ""; for (var i = 0; i < VIEWS.length; i++) { h += (VIEWS[i] === view ? "\u25CF" : "\u25CB") + " "; } return h; }
-  var CAP_LINKS = { grid: '<a href="https://www.caiso.com/todays-outlook" target="_blank" rel="noopener">CAISO Today\'s Outlook</a>', gas: '<a href="https://ir.eia.gov/ngs/ngs.html" target="_blank" rel="noopener">EIA storage report</a>', fuel: '<a href="https://www.eia.gov/dnav/pet/pet_pri_gnd_dcus_sca_w.htm" target="_blank" rel="noopener">EIA prices</a>', economy: '<a href="https://dof.ca.gov/forecasting/economics/publications/chronology-of-significant-economic-events/" target="_blank" rel="noopener">DOF chronology</a>', markets: '<a href="https://www.nasdaq.com/market-activity/index/nqh2o" target="_blank" rel="noopener">Nasdaq</a>', news: '<a href="https://cvweekly.com/" target="_blank" rel="noopener">CV Weekly</a>' };
+  var CAP_LINKS = { grid: '<a href="https://www.caiso.com/todays-outlook" target="_blank" rel="noopener">CAISO Today\'s Outlook</a>', gas: '<a href="https://ir.eia.gov/ngs/ngs.html" target="_blank" rel="noopener">EIA storage report</a>', fuel: '<a href="https://www.eia.gov/dnav/pet/pet_pri_gnd_dcus_sca_w.htm" target="_blank" rel="noopener">EIA prices</a>', economy: '<a href="https://dof.ca.gov/forecasting/economics/publications/chronology-of-significant-economic-events/" target="_blank" rel="noopener">DOF chronology</a>', markets: '<a href="https://www.nasdaq.com/market-activity/index/nqh2o" target="_blank" rel="noopener">Nasdaq</a>', news: '<a href="https://cvweekly.com/" target="_blank" rel="noopener">CV Weekly</a>', events: '<a href="https://civitas.wildapricot.org/" target="_blank" rel="noopener">Civitas</a>' };
   function renderWater() {
     var el = document.getElementById("water"), s = src.status.data, w = s && s.wscr, asOf = (w && w.as_of) || "";
     if (view !== "water") {
       el.className = "grid" + (faceDim(view) ? " dim" : "");
-      var body = view === "grid" ? renderGrid(el) : (view === "gas" ? renderGas() : (view === "fuel" ? renderFuel() : (view === "economy" ? renderEconomy() : (view === "markets" ? renderMarkets() : renderNews()))));
+      var body = view === "grid" ? renderGrid(el) : (view === "gas" ? renderGas() : (view === "fuel" ? renderFuel() : (view === "economy" ? renderEconomy() : (view === "markets" ? renderMarkets() : (view === "news" ? renderNews() : renderEvents())))));
       el.innerHTML = body + '<div id="wcap">' + dots() + VIEW_NAMES[view] + " \u00B7 tap for next" + (CAP_LINKS[view] ? " \u00B7 " + CAP_LINKS[view] : "") + "</div>";
       waterImgKey = "";
       return;
@@ -1001,6 +1038,11 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
         { date: "2026-10-19", cat: "Housing", text: "The California median home sale price for existing single-family homes decreased to $899,720 in September 2026." },
         { date: "2026-10-16", cat: "CA jobs", text: "California\u2019s official unemployment rate remained at 5.1 percent in September 2026." },
         { date: "2026-10-14", cat: "Inflation", text: "U.S. year-over-year headline inflation increased to 3.7 percent in September 2026." } ] },
+      events: { fetched: new Date(t).toISOString(), today: "2026-12-10", orgs: [
+        { org: "CVWD", name: "Crescenta Valley Water District", page: "https://www.cvwd.com/", next: [{ date: "2026-12-22", time: "7:00 PM", basis: "2nd and 4th Tuesday" }, { date: "2027-01-12", time: "7:00 PM", basis: "2nd and 4th Tuesday" }], agenda: { date: "2026-12-08", url: "https://www.cvwd.com/", items: ["Board Organization for 2027", "District Committees", "AI Workshop", "ULARA groundwater basin watermaster", "Resolution 813"], more: 0, consent: 2, upcoming: false } },
+        { org: "FMWD", name: "Foothill Municipal Water District", page: "https://www.fmwd.com/", next: [{ date: "2026-12-28", time: "4:00 PM", basis: "4th Monday" }], agenda: { date: "2026-11-23", url: "https://www.fmwd.com/", items: ["State of Emergency resolution", "Legislative priorities and Capitol Core Group agreement", "ACWA liability insurance payment"], more: 3, consent: 3, upcoming: false } },
+        { org: "Met", name: "Metropolitan Water District board", page: "https://mwdh2o.legistar.com/", next: [{ date: "2027-01-12", time: "12:00 PM", basis: "Board of Directors" }], agenda: { date: "2026-12-08", url: "https://mwdh2o.legistar.com/", items: ["Engineering: Authorize an increase of $4.5 million to an existing agreement", "Legislation: Adopt 2027 Legislative Priorities and Principles"], more: 24, consent: 0, upcoming: false } } ],
+        manual: [], civitas: { name: "Civitas Pasadena", url: "https://civitas.wildapricot.org/", note: "calendar is members-only" } },
       news: { fetched: new Date(t).toISOString(), groups: {
         crescenta: [{ t: new Date(t - 3 * HOUR).toISOString(), title: "Crescenta Valley fire safe council plans foothill brush clearance push", url: "https://cvweekly.com/", src: "CV Weekly" }, { t: new Date(t - 20 * HOUR).toISOString(), title: "Montrose Shopping Park holiday events this weekend", url: "https://cvweekly.com/", src: "CV Weekly" }, { t: new Date(t - 30 * HOUR).toISOString(), title: "La Canada Flintridge council weighs hillside safety rules", url: "https://cvweekly.com/", src: "Google News" }],
         pasadena: [{ t: new Date(t - 2 * HOUR).toISOString(), title: "Pasadena council approves new housing near Gold Line", url: "https://www.pasadenanow.com/", src: "Pasadena Now" }, { t: new Date(t - 9 * HOUR).toISOString(), title: "Rose Bowl parking changes announced for New Year's Day", url: "https://www.pasadenanow.com/", src: "Pasadena Star-News" }],

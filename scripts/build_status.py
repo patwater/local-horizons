@@ -4,6 +4,9 @@ Currently: the Met Water Supply Conditions Report (parsed from its PDF), generat
 of the last deployed status.json. Reservoir, snowpack and ISS sources are not yet built."""
 import argparse, json, datetime, os, re, subprocess, urllib.request
 import email.utils
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import events as events_mod
 import xml.etree.ElementTree as ET
 
 CAISO = "https://www.caiso.com/outlook/current/"
@@ -362,7 +365,7 @@ def main():
         print("grid failed, carrying forward:", e)
         if prev.get("grid"):
             out["grid"] = prev["grid"]
-    for key, fn, src in (("gas", fetch_gas, EIA_GAS), ("fuel", fetch_fuel, EIA_CA_FUEL), ("economy", lambda: fetch_dof(a.cache), DOF_URL), ("markets", fetch_markets, NASDAQ), ("news", fetch_news, "rss")):
+    for key, fn, src in (("gas", fetch_gas, EIA_GAS), ("fuel", fetch_fuel, EIA_CA_FUEL), ("economy", lambda: fetch_dof(a.cache), DOF_URL), ("markets", fetch_markets, NASDAQ), ("news", fetch_news, "rss"), ("events", lambda: events_mod.build(a.cache), "meetings")):
         try:
             out[key] = {"fetched": now, "source": src, **fn()}
         except Exception as e:
