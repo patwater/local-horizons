@@ -2,7 +2,7 @@
 """Writes status.json. Each source is isolated so one failure never blocks the others.
 Currently: the Met Water Supply Conditions Report (parsed from its PDF), generated timestamp, manual values from config/manual.json, and carry-forward
 of the last deployed status.json. Reservoir, snowpack and ISS sources are not yet built."""
-import argparse, json, datetime, os, re, subprocess, urllib.request
+import time, argparse, json, datetime, os, re, subprocess, urllib.request
 import email.utils
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -232,6 +232,8 @@ def fetch_dof(cache):
 def _price(x):
     return float(str(x).replace("$", "").replace(",", "").replace("%", "").replace("+", "").strip())
 
+PREV_MARKETS = {}
+
 def fetch_markets():
     """Delayed quotes from Nasdaq's public quote API: California Water Index plus a few comparators."""
     items = [("NQH2O", "index", "California Water Index"), ("COMP", "index", "Nasdaq Composite"), ("SPY", "etf", "S&P 500 (SPY ETF)"),
@@ -246,12 +248,35 @@ def fetch_markets():
             print("quote failed", sym, e)
     if not quotes or quotes[0]["sym"] != "NQH2O":
         raise ValueError("no NQH2O quote")
+    try:
+        cg = None
+        for attempt in range(3):
+            try:
+                cg = json.loads(_get("https://api.coingecko.com/api/v3/simple/price?ids=pax-gold,ethereum,chia&vs_currencies=usd&include_24hr_change=true"))
+                break
+            except Exception as e:
+                print("CoinGecko attempt", attempt + 1, "failed:", e)
+                time.sleep(8)
+        if cg is None:
+            raise ValueError("CoinGecko unavailable")
+        for cid, sym, name in (("pax-gold", "XAU", "Gold, per oz (PAXG)"), ("ethereum", "ETH", "Ethereum"), ("chia", "XCH", "Chia")):
+            r = cg[cid]
+            pct = float(r.get("usd_24h_change") or 0)
+            price = float(r["usd"])
+            quotes.append({"sym": sym, "name": name, "price": round(price, 4 if price < 10 else 2), "change": round(price - price / (1 + pct / 100), 4), "pct": round(pct, 2), "asof": "24h change", "realtime": True})
+    except Exception as e:
+        print("CoinGecko quotes failed, keeping last deployed values:", e)
+        for old in PREV_MARKETS.get("quotes", []):
+            if old.get("sym") in ("XAU", "ETH", "XCH"):
+                quotes.append(old)
     hist = []
     try:
         frm = (datetime.date.today() - datetime.timedelta(days=45)).isoformat()
         d = json.loads(_get(NASDAQ + "NQH2O/historical?assetclass=index&limit=60&fromdate=%s&todate=%s" % (frm, datetime.date.today().isoformat())))
         rows = d["data"]["tradesTable"]["rows"]
+        cut = (datetime.date.today() - datetime.timedelta(days=31)).isoformat()
         hist = [{"d": r["date"], "c": _price(r["close"])} for r in reversed(rows)]
+        hist = [h for h in hist if h["d"][6:] + "-" + h["d"][:5].replace("/", "-") >= cut]
     except Exception as e:
         print("NQH2O history failed:", e)
     return {"quotes": quotes, "nqh2o_history": hist}
@@ -365,6 +390,7 @@ def main():
         print("grid failed, carrying forward:", e)
         if prev.get("grid"):
             out["grid"] = prev["grid"]
+    PREV_MARKETS.update(prev.get("markets") or {})
     for key, fn, src in (("gas", fetch_gas, EIA_GAS), ("fuel", fetch_fuel, EIA_CA_FUEL), ("economy", lambda: fetch_dof(a.cache), DOF_URL), ("markets", fetch_markets, NASDAQ), ("news", fetch_news, "rss"), ("events", lambda: events_mod.build(a.cache), "meetings")):
         try:
             out[key] = {"fetched": now, "source": src, **fn()}
