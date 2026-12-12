@@ -80,7 +80,7 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
 .ed { width: 54px; -webkit-flex: 0 0 auto; flex: 0 0 auto; font-family: var(--mono); color: var(--gold); }
 .ec { width: 78px; -webkit-flex: 0 0 auto; flex: 0 0 auto; color: var(--steel); }
 .et { -webkit-flex: 1 1 auto; flex: 1 1 auto; max-height: 36px; overflow: hidden; }
-.mq { display: -webkit-flex; display: flex; font-size: 15px; margin: 9px 0; }
+.mq { display: -webkit-flex; display: flex; font-size: 15px; margin: 5px 0; }
 .mn { -webkit-flex: 1 1 auto; flex: 1 1 auto; }
 .mp { font-family: var(--mono); width: 90px; text-align: right; }
 .mq b { font-family: var(--mono); font-weight: 500; width: 82px; text-align: right; }
@@ -864,14 +864,17 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
     var m = src.status.data && src.status.data.markets;
     if (!m || !m.quotes || !m.quotes.length) { return '<div class="gwrap"><div class="gh">Market data not loaded yet</div></div>'; }
     var q = m.quotes[0], up = q.change >= 0, h = m.nqh2o_history || [], pts = [], i, lo = 1e9, hi = -1e9;
-    for (i = 0; i < h.length; i++) { pts.push(h[i].c); }
-    if (pts.length) { pts.push(q.price); }
-    for (i = 0; i < pts.length; i++) { lo = Math.min(lo, pts[i]); hi = Math.max(hi, pts[i]); }
-    var spark = "";
+    function dayMs(d) { var p = d.split("/"); return Date.UTC(+p[2], +p[0] - 1, +p[1]); }
+    for (i = 0; i < h.length; i++) { pts.push({ t: dayMs(h[i].d), c: h[i].c }); }
+    for (i = 0; i < pts.length; i++) { lo = Math.min(lo, pts[i].c); hi = Math.max(hi, pts[i].c); }
+    var spark = "", axis = "";
     if (pts.length > 1) {
-      var W = 600, H = 150, pad = (hi - lo) * 0.15 + 0.5, a = lo - pad, b2 = hi + pad, line = [];
-      for (i = 0; i < pts.length; i++) { line.push((i / (pts.length - 1) * W).toFixed(1) + "," + ((b2 - pts[i]) / (b2 - a) * H).toFixed(1)); }
+      var W = 600, H = 150, pad = (hi - lo) * 0.15 + 0.5, a = lo - pad, b2 = hi + pad, line = [], t0 = pts[0].t, span = Math.max(1, pts[pts.length - 1].t - t0);
+      for (i = 0; i < pts.length; i++) { line.push(((pts[i].t - t0) / span * W).toFixed(1) + "," + ((b2 - pts[i].c) / (b2 - a) * H).toFixed(1)); }
       spark = '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" style="width:100%;height:100%;display:block"><polyline fill="none" stroke="' + (up ? "#9fe3a4" : "#ff9b8a") + '" stroke-width="3" vector-effect="non-scaling-stroke" points="' + line.join(" ") + '"/></svg>';
+      var mo = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      function lab(t) { var d = new Date(t); return mo[d.getUTCMonth()] + " " + d.getUTCDate(); }
+      axis = '<div class="gax"><span>' + lab(t0) + "</span><span>" + lab(t0 + span / 2) + "</span><span>" + lab(t0 + span) + "</span></div>";
     }
     var list = "";
     for (i = 1; i < m.quotes.length; i++) {
@@ -879,8 +882,8 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
       list += '<div class="mq"><span class="mn">' + esc(r.name) + '</span><span class="mp">' + r.price.toLocaleString("en-US", { maximumFractionDigits: 2 }) + '</span><b class="' + (u ? "up" : "dn") + '">' + (u ? "+" : "−") + Math.abs(r.pct).toFixed(2) + "%</b></div>";
     }
     return '<div class="gwrap"><div class="gh ' + (up ? "" : "bad") + '">California Water Index (NQH2O) ' + q.price.toFixed(2) + " · " + (up ? "+" : "−") + Math.abs(q.change).toFixed(2) + " (" + (up ? "+" : "−") + Math.abs(q.pct).toFixed(2) + "%)</div>" +
-      '<div class="gsub">Nasdaq Veles water-trading price index, roughly dollars per acre-foot · ' + esc(q.asof || "") + " · quotes can be delayed</div>" +
-      '<div class="two"><div><div class="gt">NQH2O, last ' + pts.length + ' readings (' + (pts.length ? lo.toFixed(0) + "–" + hi.toFixed(0) : "") + ')</div><div style="height:150px;background:rgba(255,255,255,0.04);border-radius:8px">' + spark + "</div></div>" +
+      '<div class="gsub">Nasdaq Veles water-trading price index, roughly dollars per acre-foot · gold, ETH and XCH (Chia) in USD, 24h change · ' + esc(q.asof || "") + " · quotes can be delayed</div>" +
+      '<div class="two"><div><div class="gt">NQH2O, past month (' + (pts.length ? "low " + lo.toFixed(0) + " · high " + hi.toFixed(0) : "") + ')</div><div style="height:150px;background:rgba(255,255,255,0.04);border-radius:8px">' + spark + "</div>" + axis + "</div>" +
       '<div><div class="gt">For comparison</div>' + list + "</div></div></div>";
   }
   function safeUrl(u) { return /^https?:\/\//.test(u || "") ? String(u).replace(/"/g, "%22") : "#"; }
@@ -1051,8 +1054,9 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 1
         { sym: "NQH2O", name: "California Water Index", price: 492.46, change: 5.49, pct: 1.13, asof: "Dec 9, 2026" },
         { sym: "COMP", name: "Nasdaq Composite", price: 24063.38, change: 37.27, pct: 0.16 }, { sym: "SPY", name: "S&P 500 (SPY ETF)", price: 726.19, change: 1.55, pct: 0.21 },
         { sym: "AWK", name: "American Water Works", price: 130.44, change: -26.75, pct: -17.02 }, { sym: "CWT", name: "California Water Service", price: 50.72, change: -0.02, pct: -0.04 },
-        { sym: "AWR", name: "American States Water", price: 90.59, change: -0.07, pct: -0.08 } ],
-        nqh2o_history: [{ c: 522.4 }, { c: 515 }, { c: 509 }, { c: 503 }, { c: 497 }, { c: 491 }, { c: 488 }, { c: 486.97 }, { c: 486.97 }, { c: 486.97 }] },
+        { sym: "AWR", name: "American States Water", price: 90.59, change: -0.07, pct: -0.08 },
+        { sym: "XAU", name: "Gold, per oz (PAXG)", price: 3702.72, change: 49.9, pct: 1.37 }, { sym: "ETH", name: "Ethereum", price: 1450.67, change: 0.8, pct: 0.06 }, { sym: "XCH", name: "Chia", price: 0.9156, change: 0.015, pct: 1.66 } ],
+        nqh2o_history: (function () { var o = [], k, v = 540; for (k = 30; k >= 0; k--) { var dd = new Date(t - k * 86400000); v += Math.sin(k / 3) * 4 - 1.4; o.push({ d: ('0' + (dd.getUTCMonth() + 1)).slice(-2) + '/' + ('0' + dd.getUTCDate()).slice(-2) + '/' + dd.getUTCFullYear(), c: Math.round(v * 100) / 100 }); } return o; })() },
       wscr: {
       as_of: "2026-12-08", sierra_rain_in: 10.1, uc_rain_in: 9.6, sierra_swe_in: 4.5, uc_swe_in: 3.7,
       oroville_maf: 1.48, powell_maf: 6.56, mead_maf: 7.08, swp_san_luis_taf: 967, san_luis_total_maf: 1.5,
